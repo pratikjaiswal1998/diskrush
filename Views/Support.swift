@@ -2,7 +2,6 @@ import AppKit
 import CoreImage
 import QuickLookThumbnailing
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// A blurred still of the window, shown behind the review card. A still costs nothing while it is up.
 @MainActor
@@ -42,22 +41,6 @@ struct WindowReader: NSViewRepresentable {
     func updateNSView(_ view: Reader, context: Context) {}
 }
 
-@MainActor
-enum Icons {
-    private static var cache: [String: NSImage] = [:]
-    static func icon(path: String?, name: String, isFolder: Bool, demo: Bool) -> NSImage {
-        let ext = (name as NSString).pathExtension
-        let key = demo || path == nil ? "type:\(isFolder && ext.isEmpty):\(ext)" : path!
-        if let known = cache[key] { return known }
-        let icon: NSImage
-        if let path, !demo { icon = NSWorkspace.shared.icon(forFile: path) }
-        else { icon = NSWorkspace.shared.icon(for: ext.isEmpty ? (isFolder ? .folder : .data) : UTType(filenameExtension: ext) ?? .data) }
-        if cache.count > 2000 { cache.removeAll() }
-        cache[key] = icon
-        return icon
-    }
-}
-
 /// The Finder icon, replaced by a Quick Look thumbnail where that is wanted and there is one.
 struct ItemIcon: View {
     let model: AppModel
@@ -75,7 +58,7 @@ struct ItemIcon: View {
                 Image(systemName: item.isRest ? "circle.grid.2x2.fill" : item.isHidden ? "eye.slash.fill" : "apple.logo")
                     .font(.system(size: size * 0.6)).foregroundStyle(Theme.muted)
             } else {
-                Image(nsImage: Icons.icon(path: path, name: item.name, isFolder: item.isFolder, demo: model.isDemo)).resizable().scaledToFit()
+                FileIcon(path: path, name: item.name, isFolder: item.isFolder, demo: model.isDemo, size: size)
             }
         }
         .frame(width: size, height: size)

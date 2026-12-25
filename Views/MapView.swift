@@ -135,9 +135,10 @@ struct ItemRow: View {
             ItemIcon(model: model, item: item, thumbnail: model.tab == .biggest)
             VStack(alignment: .leading, spacing: 1.5) {
                 Text(item.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
-                HStack(spacing: 0) {
-                    Text(details.first).truncationMode(.middle)
-                    if let date = details.date { Text(" · " + date).fixedSize() }
+                // Visible scroll bars leave less room: then "changed" goes first, so that the folder stays readable.
+                ViewThatFits(in: .horizontal) {
+                    place(details.first, details.date).fixedSize()
+                    place(details.first, details.age)
                 }
                 .font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
             }
@@ -164,11 +165,18 @@ struct ItemRow: View {
     }
 
     private var detail: String { details.first + (details.date.map { ", " + $0 } ?? "") }
-    private var details: (first: String, date: String?) {
-        guard model.tab == .biggest, let node = item.node else { return (item.detail, nil) }
+    private func place(_ first: String, _ date: String?) -> some View {
+        HStack(spacing: 0) {
+            Text(first).truncationMode(.middle)
+            if let date { Text(" · " + date).fixedSize() }
+        }
+    }
+    private var details: (first: String, date: String?, age: String?) {
+        guard model.tab == .biggest, let node = item.node else { return (item.detail, nil, nil) }
         let folder = node.parent.map { model.title(Level(node: $0)) } ?? ""
         let opened = model.lastOpened(item)
-        return (folder, (opened ?? item.modified).map { (opened == nil ? "changed " : "opened ") + $0.formatted(.relative(presentation: .named, unitsStyle: .wide)) })
+        let age = (opened ?? item.modified).map { $0.formatted(.relative(presentation: .named, unitsStyle: .wide)) }
+        return (folder, age.map { (opened == nil ? "changed " : "opened ") + $0 }, age)
     }
 
     @ViewBuilder private func check(_ selected: Bool) -> some View {
@@ -403,9 +411,15 @@ struct BesideOrb: ViewModifier {
     let space: CGSize
     @State private var size = CGSize(width: 250, height: 130)
     func body(content: Content) -> some View {
-        let right = circle.x + circle.r + 12, left = circle.x - circle.r - 12 - size.width
-        let x = right + size.width < space.width - 12 ? right : left > 12 ? left : min(max(circle.x - size.width / 2, 12), space.width - size.width - 12)
-        let y = min(max(circle.y - size.height / 2, 60), space.height - size.height - 60)
+        // In small steps with types, because Xcode 26 can't work out the whole expression.
+        let centerX = CGFloat(circle.x), centerY = CGFloat(circle.y), radius = CGFloat(circle.r)
+        let right: CGFloat = centerX + radius + 12
+        let left: CGFloat = centerX - radius - 12 - size.width
+        let farthest: CGFloat = space.width - size.width - 12
+        let middle: CGFloat = min(max(centerX - size.width / 2, 12), farthest)
+        let x: CGFloat = right < farthest ? right : left > 12 ? left : middle
+        let lowest: CGFloat = space.height - size.height - 60
+        let y: CGFloat = min(max(centerY - size.height / 2, 60), lowest)
         content.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }.offset(x: x, y: y)
     }
 }

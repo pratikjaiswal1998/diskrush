@@ -20,6 +20,7 @@ enum FlowTest {
             print("FAIL  needs a flow-test folder in the temp directory")
             return true
         }
+        setvbuf(stdout, nil, _IOLBF, 0) // so that a run that gets stuck shows how far it came
         NSApplication.shared.setActivationPolicy(.prohibited)
         Task { @MainActor in
             await run(folder)

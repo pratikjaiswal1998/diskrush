@@ -190,6 +190,16 @@ final class DiskScanner: Sendable {
         root.resum()
     }
 
+    /// The real folder when a person chooses or drops a link. Only for their choice: a link that is found
+    /// inside a scan, or that took the place of a scanned folder, is never followed.
+    static func chosenFolder(_ path: String) -> String {
+        var path = path
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        var info = stat()
+        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFLNK else { return path }
+        return ProtectionRules.realPath(path) ?? path
+    }
+
     /// Scans one folder. Blocks the calling thread, so call it off the main thread.
     /// - Parameter alreadyCounted: hard-linked files that were counted elsewhere in an existing tree.
     func scan(_ path: String, usedBytes: Int64? = nil, insidePackage: Bool = false,

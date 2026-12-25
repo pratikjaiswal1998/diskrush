@@ -56,7 +56,7 @@ final class AppModel {
     var message: String?
     var usage: VolumeUsage?
     var purgeable: Int64 = 0
-    var hasFullAccess = FullDiskAccess.isGranted
+    var hasFullAccess = Waiting.atMost(0.5, for: { FullDiskAccess.isGranted }) ?? false
     var askedForAccess = false
 
     var progress = ScanProgress()
@@ -104,9 +104,18 @@ final class AppModel {
 
     func refreshUsage() {
         usage = VolumeUsage.read(PathMapper.dataVolume)
-        let values = try? URL(filePath: PathMapper.dataVolume).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
-        purgeable = max(0, (values?.volumeAvailableCapacityForImportantUsage ?? 0) - Int64(values?.volumeAvailableCapacity ?? 0))
+        // A system service works this one out, and may take its time.
+        guard !isAskingForPurgeable else { return }
+        isAskingForPurgeable = true
+        Task {
+            purgeable = await Waiting.elsewhere {
+                let values = try? URL(filePath: PathMapper.dataVolume).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+                return max(0, (values?.volumeAvailableCapacityForImportantUsage ?? 0) - Int64(values?.volumeAvailableCapacity ?? 0))
+            }
+            isAskingForPurgeable = false
+        }
     }
+    private var isAskingForPurgeable = false
 
     // MARK: Full Disk Access
 
@@ -116,7 +125,7 @@ final class AppModel {
     }
     func appBecameActive() {
         guard !isDemo else { return }
-        hasFullAccess = FullDiskAccess.isGranted
+        Task { hasFullAccess = await Waiting.elsewhere { FullDiskAccess.isGranted } }
         if screen == .start { refreshUsage() }
     }
     func relaunch() {
@@ -148,12 +157,19 @@ final class AppModel {
         selection = [:]; closeReview(); hovered = nil; previewURL = nil
         show(StageContent(place: .scan))
         screen = .scanning
-        let events = DiskScanner.events(folder: folder, options: options)
+        let options = options
         scanTask = Task { [weak self] in
             // Keeps macOS from slowing the scan down when another app is in front.
             let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Scanning")
             defer { ProcessInfo.processInfo.endActivity(activity) }
-            for await event in events {
+            var folder = folder
+            if let given = folder {
+                let real = await Waiting.elsewhere { DiskScanner.chosenFolder(given) }
+                guard !Task.isCancelled else { return }
+                folder = real == "/" ? nil : real
+                self?.nowScanning = folder
+            }
+            for await event in DiskScanner.events(folder: folder, options: options) {
                 guard let self, !Task.isCancelled else { return }
                 switch event {
                 case .progress(let progress): self.scanned(progress)
@@ -250,13 +266,35 @@ final class AppModel {
         return list.sorted { $0.size > $1.size }
     }
 
+    /// Read again each time. When the disk doesn't answer at once, the folder opens with its small files
+    /// folded into one item, and they appear when the answer comes.
+    private func smallFiles(of node: Node) -> [SmallFile]? {
+        let id = ObjectIdentifier(node), path = node.scanPath, links = result?.links ?? [:]
+        if let late = lateFiles, late.folder == id { lateFiles = nil; return late.files }
+        guard !awaitedFolders.contains(id) else { return nil }
+        let answer = Waiting.atMost(0.15, for: { try? SmallFile.list(in: path, links: links, holder: node) }, late: { [weak self] files in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.awaitedFolders.remove(id)
+                guard let files, self.screen == .map, self.level?.node === node else { return }
+                self.lateFiles = (id, files)
+                self.reload()
+                self.lateFiles = nil
+            }
+        })
+        if answer == nil { awaitedFolders.insert(id) }
+        return answer ?? nil
+    }
+    private var awaitedFolders: Set<ObjectIdentifier> = []
+    private var lateFiles: (folder: ObjectIdentifier, files: [SmallFile])?
+
     private func makeItems(_ level: Level) -> [StageItem] {
         let node = level.node, id = ObjectIdentifier(node)
         enum Entry { case node(Node), small(SmallFile)
             var size: Int64 { switch self { case .node(let n): n.allocated; case .small(let f): f.allocated } } }
         var entries = node.children.filter { $0.allocated > 0 || $0.traits.contains(.unreadable) }.map(Entry.node)
         var unlisted = node.smallCount, unlistedSize = node.smallAllocated
-        if node.smallCount > 0, !isDemo, let files = try? SmallFile.list(in: node.scanPath, links: result?.links ?? [:], holder: node) {
+        if node.smallCount > 0, !isDemo, let files = smallFiles(of: node) {
             entries += files.filter { $0.allocated > 0 }.map(Entry.small)
             entries.sort { $0.size > $1.size }
             unlisted = 0; unlistedSize = 0

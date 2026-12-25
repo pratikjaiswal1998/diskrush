@@ -20,20 +20,26 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 3
       - name: Newest Xcode
+        timeout-minutes: 3
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
           xcodebuild -version; sw_vers
       - name: The download
+        timeout-minutes: 10
         run: scripts/package.sh
       - name: A test build with demo data, for both kinds of Mac
+        timeout-minutes: 10
         run: |
           NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
           xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -configuration Debug -derivedDataPath build -destination 'generic/platform=macOS' ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build -quiet
           mkdir debug && ditto -c -k --keepParent "build/Build/Products/Debug/$NAME.app" debug/app.zip
       - uses: actions/upload-artifact@v7
+        timeout-minutes: 3
         with: { name: download, path: dist, if-no-files-found: error }
       - uses: actions/upload-artifact@v7
+        timeout-minutes: 3
         with: { name: debug, path: debug, if-no-files-found: error }
 
   try:
@@ -46,19 +52,25 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: actions/download-artifact@v8
+        timeout-minutes: 3
         with: { name: download, path: download }
       - uses: actions/download-artifact@v8
+        timeout-minutes: 3
         with: { name: debug, path: debug }
       - name: Newest Xcode
+        timeout-minutes: 3
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
           xcodebuild -version; sw_vers; uname -m
           ditto -x -k debug/app.zip debug
           mkdir -p pictures
       - name: The download
+        timeout-minutes: 10
         run: scripts/try-download.sh "$PWD/download" --window
       - name: First open, as a stranger sees it
+        timeout-minutes: 3
         if: always()
         continue-on-error: true
         run: |
@@ -72,9 +84,11 @@ jobs:
           open "$APP" & sleep 8
           screencapture -x pictures/9-first-open.png
       - name: Interface self-test
+        timeout-minutes: 5
         if: always()
         run: scripts/flow-test.sh debug/*.app
       - name: Pictures with demo data
+        timeout-minutes: 5
         if: always()
         run: |
           APP=$(ls -d debug/*.app)
@@ -82,9 +96,11 @@ jobs:
           mv download/window.png pictures/0-real-window.png || true
           test -s pictures/3-map.png
       - uses: actions/upload-artifact@v7
+        timeout-minutes: 3
         if: always()
         with: { name: "pictures-${{ matrix.os }}", path: pictures }
       - name: All tests, built on this Mac
+        timeout-minutes: 12
         if: always()
         run: |
           NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)

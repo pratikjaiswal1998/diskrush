@@ -16,13 +16,15 @@ mkdir -p "$TEMP/files/inner"
 head -c 5000000 /dev/urandom > "$TEMP/files/five.mov"
 head -c 70000 /dev/urandom > "$TEMP/files/inner/small.txt"
 ln "$TEMP/files/five.mov" "$TEMP/files/inner/same file.mov"
-XCODE=$(xcode-select -p); XCODE="${XCODE%/Contents/Developer}"
-for folder in "$TEMP/files" "$XCODE" /usr; do
+XCODE=$(xcode-select -p); XCODE=$(realpath "${XCODE%/Contents/Developer}")
+ln -s files "$TEMP/link"
+for folder in "$TEMP/files" "$TEMP/link" "$XCODE" /usr; do
   echo "== $folder"
-  report=$("$BIN" --check "$folder")
+  worked=yes; report=$("$BIN" --check "$folder") || worked=no
   echo "$report"
+  [[ $worked == yes ]] || { echo "THE CHECK FAILED"; exit 1; }
   ours=$(plutil -extract bytesOnDisk raw -o - - <<< "$report")
-  theirs=$(( $(du -skx "$folder" 2>/dev/null | cut -f1 || true) * 1024 ))
+  theirs=$(( $(du -skxH "$folder" 2>/dev/null | cut -f1 || true) * 1024 ))
   difference=$(( ours > theirs ? ours - theirs : theirs - ours ))
   echo "du says $theirs, difference $difference"
   # Within 1 percent: other programs may be writing, and du counts folders themselves on some disks.

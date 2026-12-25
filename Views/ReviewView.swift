@@ -66,7 +66,7 @@ private struct ConfirmCard: View {
 
     private func row(_ item: Selected) -> some View {
         HStack(spacing: 11) {
-            Image(nsImage: Icons.icon(path: item.path, name: item.name, isFolder: isFolder(item), demo: model.isDemo)).resizable().frame(width: 30, height: 30).accessibilityHidden(true)
+            FileIcon(path: item.path, name: item.name, isFolder: isFolder(item), demo: model.isDemo, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                 Text((item.path as NSString).deletingLastPathComponent).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
@@ -85,7 +85,7 @@ private struct ConfirmCard: View {
         }
         .frame(height: item.verdict.level == .caution ? 75 : 53)
     }
-    private func isFolder(_ item: Selected) -> Bool { if case .node(let node) = item.source { node.isDirectory } else { false } }
+    private func isFolder(_ item: Selected) -> Bool { if case .node(let node) = item.source { node.isDirectory && !node.isPackage } else { false } }
 }
 
 private struct DoneCard: View {

@@ -8,4 +8,13 @@ for file in films/a.mov:9 films/b.mov:4 films/raw/c.dng:3 big.zip:6 docs/d.pdf:2
   dd if=/dev/urandom of="$FOLDER/${file%%:*}" bs=1048576 count="${file##*:}" 2>/dev/null
 done
 head -c 300000 /dev/urandom > "$FOLDER/note.txt"
-"$1/Contents/MacOS/$(basename "$1" .app)" --flow-test "$FOLDER"
+"$1/Contents/MacOS/$(basename "$1" .app)" --flow-test "$FOLDER" &
+APP=$!
+for (( i = 0; i < 180; i++ )); do
+  kill -0 $APP 2>/dev/null || { wait $APP; exit; }
+  sleep 1
+done
+echo "STUCK for 3 minutes. This is what it is doing:"
+sample $APP 3 -mayDie 2>/dev/null | head -150 || true
+kill -9 $APP
+exit 1

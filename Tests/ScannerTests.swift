@@ -158,10 +158,44 @@ struct ScannerTests {
         #expect(throws: ScanError.cancelled) { try scanner.scan("/usr/share") }
     }
 
-    @Test func cancelWhileRunning() async throws {
-        let started = ContinuousClock.now
+    /// Timed from the moment it is asked for until the scan has really stopped.
+    @Test func cancelWhileRunning() throws {
+        var options = ScanOptions()
+        options.workers = 1 // so that it can't finish first
+        let scanner = DiskScanner(options: options)
+        let asked = Guarded<ContinuousClock.Instant?>(nil)
+        #expect(throws: ScanError.cancelled) {
+            try scanner.scan("/System/Library") { _ in
+                guard asked.value == nil else { return }
+                asked.value = .now
+                scanner.cancel()
+            }
+        }
+        #expect(try ContinuousClock.now - #require(asked.value) < .seconds(5))
+    }
+
+    @Test func endingTheStreamEndsTheScan() async {
         for await event in DiskScanner.events(folder: "/System/Library") { if case .progress = event { break } }
-        #expect(ContinuousClock.now - started < .seconds(5))
+    }
+
+    @Test func chosenLinkIsFollowedOnce() throws {
+        let f = try Fixture()
+        try f.file("real/a.bin", 2 * MB)
+        try f.file("other/b.bin", 3 * MB)
+        #expect(symlink("real", f.at("link")) == 0)
+        #expect(symlink(f.at("other"), f.at("real/inside")) == 0)
+        #expect(symlink("nowhere", f.at("broken")) == 0)
+        #expect(symlink("/", f.at("disk")) == 0)
+        let real = try #require(ProtectionRules.realPath(f.at("real")))
+        #expect(DiskScanner.chosenFolder(f.at("link")) == real)
+        #expect(DiskScanner.chosenFolder(f.at("link") + "/") == real)
+        #expect(DiskScanner.chosenFolder(f.at("real")) == f.at("real"))
+        #expect(DiskScanner.chosenFolder(f.at("broken")) == f.at("broken"))
+        #expect(DiskScanner.chosenFolder(f.at("disk")) == "/")
+        // The link inside stays a link, and a scan by itself still refuses one.
+        let result = try DiskScanner().scan(DiskScanner.chosenFolder(f.at("link")))
+        #expect(result.root.name == real && result.root.allocated == 2 * MB)
+        #expect(throws: ScanError.self) { try DiskScanner().scan(f.at("link")) }
     }
 
     @Test func missingFolderFails() {

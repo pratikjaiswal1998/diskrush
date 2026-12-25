@@ -49,12 +49,17 @@ struct PackingTests {
         #expect(Packing.orb([]).isEmpty)
     }
 
-    /// The best of several runs, so that a busy Mac doesn't fail it. Unoptimised test builds get more
+    /// The best of several runs, in processor time of this thread, so that the other tests running
+    /// beside it don't count. Unoptimised test builds get more
     /// room; `<app> --packing-report` measures the real build against the 16 ms goal.
     @Test func fastEnough() {
         let sizes = Self.sets.last!
-        let best = (0..<5).map { _ in ContinuousClock().measure { _ = Packing.stage(sizes, in: Self.stages[0]) } }.min()!
-        #expect(best < .milliseconds(200))
+        let best = (0..<5).map { _ in
+            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            _ = Packing.stage(sizes, in: Self.stages[0])
+            return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e6
+        }.min()!
+        #expect(best < 200, "\(best) ms")
     }
 
     @Test func hitTesting() {

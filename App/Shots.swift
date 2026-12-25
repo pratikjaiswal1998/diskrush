@@ -64,6 +64,9 @@ enum Shots {
         Backdrop.window = window
 
         func settle(_ seconds: Double = 0.9) async { host.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .seconds(seconds)); host.layoutSubtreeIfNeeded() }
+        // At most 10 seconds for all pictures together: some Macs never answer.
+        var patience = 100
+        func icons() async { while patience > 0, Icons.shared.pending > 0 { patience -= 1; await settle(0.1) } }
         func save(_ name: String) {
             guard let png = Backdrop.picture(scale: 2, withButtons: true)?.representation(using: .png, properties: [:]) else { print("no picture: \(name)"); return }
             do { try png.write(to: folder.appending(path: name + ".png")); print(name) } catch { print("\(name): \(error)") }
@@ -89,11 +92,11 @@ enum Shots {
             await settle(); save("2-scanning")
             model.finish(result)
         }
-        await settle(1.2); save("3-map")
+        await settle(1.2); await icons(); save("3-map")
         if let item = model.visibleItems.first(where: \.isFolder) {
             model.hover(item.id, from: .stage)
             model.hoverCircle = stage()?.circle(of: item.id)
-            await settle(0.5); save("4-map-hover")
+            await settle(0.5); await icons(); save("4-map-hover")
             model.hover(nil, from: .stage); model.hoverCircle = nil
             await settle(0.4)
             for (index, t) in [0.05, 0.13, 0.24].enumerated() {
@@ -110,19 +113,19 @@ enum Shots {
             }
             if !real, let movies = model.visibleItems.first(where: { $0.name == "Movies" }) { model.open(movies.id); await settle(1.0) }
             for one in model.visibleItems.filter(\.isSelectable).prefix(3) { model.toggle(one.id) }
-            await settle(0.6); save("6-inside-folder")
+            await settle(0.6); await icons(); save("6-inside-folder")
         }
-        model.choose(.biggest); await settle(1.0); save("7-biggest")
+        model.choose(.biggest); await settle(1.0); await icons(); save("7-biggest")
         if model.selection.isEmpty { for one in model.visibleItems.filter(\.isSelectable).prefix(3) { model.toggle(one.id) } }
         await settle(0.4)
         let chosen = model.selectedItems
-        model.openReview(); await settle(0.6); save("8-review")
+        model.openReview(); await settle(0.6); await icons(); save("8-review")
         // Pretend results: nothing is moved for a picture.
         var pretend = chosen.map { AppModel.Finished(item: $0, outcome: .success(TrashedItem(originalPath: $0.path, trashURL: URL(filePath: "/"), key: $0.candidate.key))) }
-        model.showDone(pretend); await settle(0.6); save("9-done")
+        model.showDone(pretend); await settle(0.6); await icons(); save("9-done")
         if let last = pretend.popLast() {
             pretend.append(AppModel.Finished(item: last.item, outcome: .failure(.notAllowed)))
-            model.showDone(pretend); await settle(0.6); save("9-done-partly")
+            model.showDone(pretend); await settle(0.6); await icons(); save("9-done-partly")
         }
     }
 }

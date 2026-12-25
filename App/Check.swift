@@ -32,7 +32,7 @@ enum Check {
             var options = ScanOptions()
             options.topFinds = 0
             if !FullDiskAccess.isGranted { options.skip = .guarded(home: NSHomeDirectory()) }
-            let result = try DiskScanner(options: options).scan(arguments[at + 1])
+            let result = try DiskScanner(options: options).scan(DiskScanner.chosenFolder(arguments[at + 1]))
             report.bytesOnDisk = result.root.allocated
             report.files = result.progress.files
             report.folders = result.progress.folders
