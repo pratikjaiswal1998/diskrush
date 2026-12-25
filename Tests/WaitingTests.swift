@@ -60,7 +60,9 @@ struct WaitingTests {
     }
 
     /// The real icon service, asked and drawn on the icon queue, by type and by path.
-    @Test(.timeLimit(.minutes(1))) func realIconsAreDrawnOffTheMainThread() async throws {
+    /// Left out only where scripts/icon-check.swift has shown that the Mac itself gives no icons.
+    @Test(.timeLimit(.minutes(1)), .enabled(if: ProcessInfo.processInfo.environment["NO_ICON_SERVICE"] == nil, "This Mac's icon service doesn't answer."))
+    func realIconsAreDrawnOffTheMainThread() async throws {
         let f = try Fixture()
         let types = ["", "app", "photoslibrary", "fcpbundle", "logicx", "gguf", "safetensors", "mov", "zip", "psd", "caf", "db", "no such type"]
         var requests = [IconRequest(path: "/", type: "", isFolder: true, pixels: 48), IconRequest(path: "/Applications", type: "", isFolder: true, pixels: 60),
