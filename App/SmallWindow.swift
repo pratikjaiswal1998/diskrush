@@ -71,6 +71,8 @@ enum SmallWindow {
             try? await Task.sleep(for: .milliseconds(250))
         }
         for screen in screens {
+            // The app never adds items to an open review: the card would still be growing under the first press.
+            if screen.name == "8-review-many" { model.closeReview(); try? await Task.sleep(for: .seconds(0.8)) }
             screen.show(model)
             host.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .seconds(0.8)); host.layoutSubtreeIfNeeded()
             func usableNow() -> [UUID: ButtonNote.Entry] { ButtonNote.all.filter { $0.value.name.isEmpty && $0.value.isEnabled } }
