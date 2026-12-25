@@ -50,8 +50,9 @@ struct PackingTests {
     }
 
     /// The best of several runs, in processor time of this thread, so that the other tests running
-    /// beside it don't count. Unoptimised test builds get more
-    /// room; `<app> --packing-report` measures the real build against the 16 ms goal.
+    /// beside it don't count. Only in an optimised build, like the one people use: without that it takes
+    /// 35 times as long. `xcodebuild test -configuration Release -only-testing:Tests/PackingTests`
+    #if !DEBUG
     @Test func fastEnough() {
         let sizes = Self.sets.last!
         let best = (0..<5).map { _ in
@@ -59,8 +60,10 @@ struct PackingTests {
             _ = Packing.stage(sizes, in: Self.stages[0])
             return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e6
         }.min()!
-        #expect(best < 200, "\(best) ms")
+        print("packing 40 orbs takes \(best) ms")
+        #expect(best < 50, "\(best) ms")
     }
+    #endif
 
     @Test func hitTesting() {
         let c = [Disc(x: 10, y: 10, r: 5), Disc(x: 30, y: 10, r: 5)]

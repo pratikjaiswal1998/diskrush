@@ -115,6 +115,14 @@ jobs:
           "$APP/Contents/MacOS/$(basename "$APP" .app)" --shots "$PWD/pictures"
           mv download/window.png pictures/0-real-window.png || true
           test -s pictures/3-map.png
+      - name: Where it crashed
+        if: failure()
+        timeout-minutes: 4
+        run: |
+          sleep 5; cat ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -c 60000 || true
+          APP=$(ls -d debug/*.app)
+          sudo DevToolsSecurity -enable || true
+          lldb --batch -o run -k bt -k quit -- "$APP/Contents/MacOS/$(basename "$APP" .app)" --shots "$PWD/again" 2>&1 | tail -80
       - uses: actions/upload-artifact@v7
         timeout-minutes: 3
         if: always()
@@ -125,3 +133,9 @@ jobs:
         run: |
           NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
           xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -derivedDataPath build -destination "platform=macOS,arch=$(uname -m)" test
+      - name: Speed, in an optimised build
+        if: always()
+        timeout-minutes: 8
+        run: |
+          NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
+          xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -configuration Release -derivedDataPath build-release -destination "platform=macOS,arch=$(uname -m)" -only-testing:Tests/PackingTests test
