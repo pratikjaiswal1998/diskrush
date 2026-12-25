@@ -1,11 +1,16 @@
 name: Test
 
-# Builds the download once, then tries it on Macs it wasn't built on, Intel included.
+# Builds the download once, then tries it on five kinds of Mac, Intel included.
+# Started by hand with a release's tag, the Macs try that release's public download instead.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Tag of a release whose public download to try (empty for a fresh build)
+        required: false
 
 permissions:
   contents: read
@@ -16,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -55,7 +60,22 @@ jobs:
         timeout-minutes: 3
       - uses: actions/download-artifact@v8
         timeout-minutes: 3
+        if: inputs.release == ''
         with: { name: download, path: download }
+      - name: The published download
+        if: inputs.release != ''
+        timeout-minutes: 3
+        env:
+          TAG: ${{ inputs.release }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
+          FROM="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          mkdir -p download && cd download
+          curl --fail --location --retry 3 --remote-name "$FROM/$NAME.dmg"
+          # GitHub notes the checksum of every release file itself.
+          SUM=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$NAME.dmg\") | .digest")
+          echo "${SUM#sha256:}  $NAME.dmg" | tee "$NAME.dmg.sha256"
       - uses: actions/download-artifact@v8
         timeout-minutes: 3
         with: { name: debug, path: debug }

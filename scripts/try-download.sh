@@ -36,6 +36,7 @@ if [[ "${2:-}" == "--window" ]]; then
   swift "$HERE/window-check.swift" "$NAME"
   sleep 10
   pgrep -x "$NAME" >/dev/null && echo "still running after 10 seconds"
-  screencapture -x "$1/window.png" || true
+  # Only on test machines: elsewhere macOS would ask the person for permission.
+  [[ -z "${CI:-}" ]] || screencapture -x "$1/window.png" || true
   pkill -x "$NAME"
 fi
