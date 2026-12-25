@@ -5,6 +5,7 @@ struct RootView: View {
     @Bindable var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var isDropping = false
+    @State private var titleBar: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -29,7 +30,9 @@ struct RootView: View {
         .overlay(alignment: .top) { if let message = model.message { MessageBar(text: message) { model.message = nil } } }
         .foregroundStyle(Theme.text)
         .ignoresSafeArea()
-        .frame(minWidth: 1080, minHeight: 700)
+        // macOS adds the title bar's height to the smallest height, although this view is under it.
+        .frame(minWidth: WindowSize.smallest.width, minHeight: WindowSize.smallest.height - titleBar)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { titleBar = $0 }
         .background(WindowReader())
         .preferredColorScheme(.dark)
         .quickLookPreview($model.previewURL)
@@ -73,11 +76,16 @@ struct StartView: View {
     let model: AppModel
 
     var body: some View {
+        // Everything has its full size from a height of 700 points.
+        GeometryReader { space in content(small: min(1, max(0, (700 - space.size.height) / 180))) }
+    }
+
+    private func content(small: Double) -> some View {
         VStack(spacing: 0) {
-            Theme.headline("See what’s", accent: "heavy", size: 52)
+            Theme.headline("See what’s", accent: "heavy", size: 52 - 12 * small)
             if let usage = model.usage {
                 LiquidOrb(fraction: Double(usage.containerUsed) / Double(max(usage.containerTotal, 1)), used: usage.containerUsed, free: usage.containerFree)
-                    .frame(width: 300, height: 300).padding(.vertical, 30)
+                    .frame(width: 300 - 116 * small, height: 300 - 116 * small).padding(.vertical, 30 - 14 * small)
             }
             Button("Scan Macintosh HD") { model.scan(nil) }.buttonStyle(AccentButton(height: 52)).keyboardShortcut(.defaultAction)
             HStack(spacing: 6) {
@@ -85,7 +93,7 @@ struct StartView: View {
                 Button("Choose a folder…", action: choose)
             }
             .buttonStyle(QuietButton()).padding(.top, 10)
-            if !model.hasFullAccess { AccessCard(model: model).padding(.top, 26) }
+            if !model.hasFullAccess { AccessCard(model: model).padding(.top, 26 - 6 * small).padding(.horizontal, 24) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -118,7 +126,7 @@ struct AccessCard: View {
             }
         }
         .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 14)
-        .frame(width: 640)
+        .frame(maxWidth: 640)
         .background(Theme.panel, in: .rect(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.hairline))
     }
@@ -157,16 +165,17 @@ struct LiquidOrb: View {
 
     var body: some View {
         GeometryReader { space in
-            let r = space.size.width / 2
+            // The words shrink less than the glass.
+            let r = space.size.width / 2, words = 1 - (1 - min(1, r / 150)) * 0.6
             ZStack {
                 Liquid(level: level)
                     .fill(LinearGradient(colors: [Theme.sand.opacity(0.36), Theme.sand.opacity(0.16)], startPoint: UnitPoint(x: 0.5, y: 1 - fraction), endPoint: .bottom))
                     .clipShape(.circle).padding(4)
                 if let glass = OrbArt.image(.glass, radius: r, scale: 2) { Image(decorative: glass, scale: 2).resizable().frame(width: r * 2, height: r * 2) }
                 VStack(spacing: 2) {
-                    Text(used.bytes).font(.system(size: 34, weight: .bold)).tracking(-0.8)
-                    Text("used").font(.system(size: 17, design: .serif).italic())
-                    Text("\(free.bytes) free").font(.system(size: 13, weight: .medium)).padding(.top, 6)
+                    Text(used.bytes).font(.system(size: 34 * words, weight: .bold)).tracking(-0.8)
+                    Text("used").font(.system(size: 17 * words, design: .serif).italic())
+                    Text("\(free.bytes) free").font(.system(size: max(11, 13 * words), weight: .medium)).padding(.top, 6 * words)
                 }
                 .shadow(color: .black.opacity(0.5), radius: 6)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { textHeight = $0 }

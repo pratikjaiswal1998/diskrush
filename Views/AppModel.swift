@@ -499,6 +499,9 @@ final class AppModel {
 
     /// What emptying the Trash would really free. Worked out while the review is open.
     private(set) var comesBack: Int64?
+    #if DEBUG
+    func pretend(comesBack bytes: Int64) { if isDemo { comesBack = bytes } }
+    #endif
     private var reclaimTask: Task<Void, Never>?
     private func measureComesBack() {
         reclaimTask?.cancel()

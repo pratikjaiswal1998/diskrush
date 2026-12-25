@@ -78,7 +78,7 @@ struct AccentButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: height > 44 ? 15 : 13.5, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(.white).lineLimit(1).fixedSize(horizontal: !fullWidth, vertical: false)
             .padding(.horizontal, height * 0.5)
             .frame(maxWidth: fullWidth ? .infinity : nil).frame(height: height)
             .background(Theme.accent, in: .capsule)
@@ -86,6 +86,7 @@ struct AccentButton: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .opacity(isEnabled ? 1 : 0.5)
             .contentShape(.capsule)
+            .noted(pressed: configuration.isPressed)
     }
 }
 struct QuietButton: ButtonStyle {
@@ -93,11 +94,12 @@ struct QuietButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(configuration.isPressed ? Theme.text : Theme.sand)
+            .foregroundStyle(configuration.isPressed ? Theme.text : Theme.sand).lineLimit(1).fixedSize()
             .padding(.horizontal, 14).frame(height: 32)
             .background(filled ? Theme.raised : .clear, in: .capsule)
             .overlay { if filled { Capsule().strokeBorder(Theme.hairlineStrong) } }
             .contentShape(.capsule)
+            .noted(pressed: configuration.isPressed)
     }
 }
 struct RoundButton: ButtonStyle {
@@ -110,5 +112,43 @@ struct RoundButton: ButtonStyle {
             .background(configuration.isPressed ? Theme.sand.opacity(0.2) : Theme.raised, in: .circle)
             .overlay(Circle().strokeBorder(Theme.hairline))
             .contentShape(.circle)
+            .noted(pressed: configuration.isPressed)
     }
 }
+
+/// Lets the self-test find every button, and see that a click reaches it. Nothing in the released app.
+extension View {
+    @ViewBuilder func noted(_ name: String = "", pressed: Bool = false) -> some View {
+        #if DEBUG
+        modifier(ButtonNote(name: name, pressed: pressed))
+        #else
+        self
+        #endif
+    }
+}
+#if DEBUG
+struct ButtonNote: ViewModifier {
+    struct Entry { var name: String, frame: CGRect, isEnabled: Bool, presses = 0, wanted = CGSize.zero }
+    @MainActor static var all: [UUID: Entry] = [:]
+    let name: String
+    let pressed: Bool
+    @State private var id = UUID()
+    /// The size it would have with all the room it wants.
+    @State private var wanted = CGSize.zero
+    @Environment(\.isEnabled) private var isEnabled
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                Self.all[id] = Entry(name: name, frame: frame, isEnabled: isEnabled, presses: Self.all[id]?.presses ?? 0, wanted: wanted)
+            }
+            .onChange(of: isEnabled) { Self.all[id]?.isEnabled = isEnabled }
+            .onChange(of: pressed) { if pressed { Self.all[id]?.presses += 1 } }
+            .background {
+                if name.isEmpty {
+                    content.fixedSize().hidden().onGeometryChange(for: CGSize.self) { $0.size } action: { wanted = $0; Self.all[id]?.wanted = $0 }
+                }
+            }
+            .onDisappear { Self.all[id] = nil }
+    }
+}
+#endif

@@ -24,6 +24,8 @@ struct ReviewView: View {
             .shadow(color: .black.opacity(0.5), radius: 40, y: 18)
             .animation(calm ? Motion.reduced : Motion.settle, value: phase)
             .accessibilityAddTraits(.isModal)
+            // In a low window the card's list gives way, never its buttons.
+            .padding(.vertical, 16)
         }
     }
     private var phase: Int {
@@ -52,7 +54,7 @@ private struct ConfirmCard: View {
                     }
                 }
             }
-            .frame(height: min(340, items.reduce(0) { $0 + ($1.verdict.level == .caution ? 76 : 54) }))
+            .frame(maxHeight: min(340, items.reduce(0) { $0 + ($1.verdict.level == .caution ? 76 : 54) }))
             .padding(.top, 14).padding(.bottom, 20)
             if let back = model.comesBack, Double(model.selectedSize - back) > Double(model.selectedSize) * 0.02 {
                 Text("About \(back.bytes) comes back once the Trash is empty. The rest is shared with copies or snapshots.")
@@ -81,7 +83,7 @@ private struct ConfirmCard: View {
             Spacer(minLength: 8)
             Text(item.size.bytes).font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
             Button { model.deselect(item.id) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted).frame(width: 24, height: 24).contentShape(.rect) }
-                .buttonStyle(.plain).help("Keep this item").accessibilityLabel("Keep \(item.name)")
+                .buttonStyle(.plain).help("Keep this item").accessibilityLabel("Keep \(item.name)").noted("keep")
         }
         .frame(height: item.verdict.level == .caution ? 75 : 53)
     }
@@ -142,6 +144,15 @@ private struct DoneCard: View {
     private func failures(_ failed: [AppModel.Finished]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(failed.count == 1 ? "One item stayed where it was" : "\(failed.count) items stayed where they were").font(.system(size: 13, weight: .semibold))
+            ViewThatFits(in: .vertical) {
+                failureRows(failed)
+                ScrollView { failureRows(failed) }
+            }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Theme.raised, in: .rect(cornerRadius: 14))
+    }
+    private func failureRows(_ failed: [AppModel.Finished]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(failed.prefix(5)) { one in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -154,6 +165,5 @@ private struct DoneCard: View {
             }
             if failed.count > 5 { Text("and \(failed.count - 5) more").font(.system(size: 11.5)).foregroundStyle(Theme.muted) }
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Theme.raised, in: .rect(cornerRadius: 14))
     }
 }

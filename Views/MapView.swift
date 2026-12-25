@@ -3,16 +3,19 @@ import SwiftUI
 struct MapView: View {
     let model: AppModel
     var body: some View {
-        ZStack {
-            StageView(model: model, leftInset: Self.panelSpace)
-            HStack(spacing: 0) {
-                SidePanel(model: model).frame(width: 340).padding(10)
-                StageArea(model: model)
+        GeometryReader { space in
+            let panel = Self.panelWidth(in: space.size.width)
+            ZStack {
+                StageView(model: model, leftInset: panel + 20)
+                HStack(spacing: 0) {
+                    SidePanel(model: model).frame(width: panel).padding(10)
+                    StageArea(model: model, leftInset: panel + 20)
+                }
             }
         }
     }
-    /// The panel with its margins.
-    static let panelSpace = 360.0
+    /// 340 points, and less only in a window that is narrower than 1080.
+    static func panelWidth(in window: Double) -> Double { min(340, max(270, 270 + (window - WindowSize.smallest.width) * 70 / 220)).rounded() }
 }
 
 // MARK: Left
@@ -138,7 +141,9 @@ struct ItemRow: View {
                 // Visible scroll bars leave less room: then "changed" goes first, so that the folder stays readable.
                 ViewThatFits(in: .horizontal) {
                     place(details.first, details.date).fixedSize()
-                    place(details.first, details.age)
+                    place(details.first, details.age).fixedSize()
+                    place(details.first, details.age, enough: 70)
+                    Text(details.first).truncationMode(.middle)
                 }
                 .font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
             }
@@ -149,7 +154,7 @@ struct ItemRow: View {
         .overlay(alignment: .bottomLeading) { share.padding(.leading, 65).padding(.trailing, 8) }
         .background(hovered ? Theme.sand.opacity(0.08) : .clear, in: .rect(cornerRadius: 10))
         .overlay { if hovered, model.hoverSource == .list { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.sand.opacity(0.28)) } }
-        .contentShape(.rect)
+        .contentShape(.rect).noted("row")
         .onHover { if $0 { model.hover(item.id, from: .list); model.hoverCircle = nil } else { model.unhover(item.id) } }
         .onTapGesture { model.open(item.id) }
         .contextMenu { ForEach(model.commands(for: item)) { command in Button(command.title, action: command.run) } }
@@ -165,9 +170,10 @@ struct ItemRow: View {
     }
 
     private var detail: String { details.first + (details.date.map { ", " + $0 } ?? "") }
-    private func place(_ first: String, _ date: String?) -> some View {
+    /// `enough`: the folder may be shortened, but not below this width.
+    private func place(_ first: String, _ date: String?, enough: CGFloat? = nil) -> some View {
         HStack(spacing: 0) {
-            Text(first).truncationMode(.middle)
+            Text(first).truncationMode(.middle).frame(idealWidth: enough)
             if let date { Text(" · " + date).fixedSize() }
         }
     }
@@ -191,7 +197,7 @@ struct ItemRow: View {
                     .overlay { if selected { Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) } }
                     .frame(width: 15, height: 15).padding(6).contentShape(.rect)
             }
-            .buttonStyle(.plain).padding(-6)
+            .buttonStyle(.plain).noted("check").padding(-6)
         }
     }
 
@@ -219,6 +225,8 @@ struct ItemRow: View {
 
 struct StageArea: View {
     @Bindable var model: AppModel
+    /// How much of the window is to the left of this.
+    let leftInset: Double
     var body: some View {
         GeometryReader { space in
             ZStack(alignment: .topLeading) {
@@ -229,12 +237,15 @@ struct StageArea: View {
                 }
                 .padding(.top, 16).padding(.leading, 10).padding(.trailing, 22)
                 if model.hoverSource == .stage, let circle = model.hoverCircle, let item = model.item(model.hovered) {
-                    Tooltip(model: model, item: item, total: model.levelSize).modifier(BesideOrb(circle: Disc(x: circle.x - MapView.panelSpace, y: circle.y, r: circle.r), space: space.size)).allowsHitTesting(false)
+                    Tooltip(model: model, item: item, total: model.levelSize).modifier(BesideOrb(circle: Disc(x: circle.x - leftInset, y: circle.y, r: circle.r), space: space.size)).allowsHitTesting(false)
                 }
-                HStack(alignment: .bottom) {
-                    // The filter chips already explain the colours there.
-                    if model.tab == .folders { Legend(model: model) }
-                    Spacer(minLength: 20)
+                HStack(alignment: .bottom, spacing: 0) {
+                    // The filter chips already explain the colours there. In a narrow window it makes way for the basket.
+                    ViewThatFits(in: .horizontal) {
+                        if model.tab == .folders { Legend(model: model).padding(.trailing, 20) }
+                        Color.clear.frame(width: 0, height: 24)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Basket(model: model)
                 }
                 .padding(.leading, 14).padding(.trailing, 22).padding(.bottom, 20)
@@ -257,7 +268,12 @@ struct StageArea: View {
                 Button { model.goForward() } label: { Image(systemName: "chevron.right") }.disabled(!model.canGoForward).accessibilityLabel("Forward")
                 crumbs.padding(.leading, 6)
             } else {
-                Text((model.biggestTotal.count > model.biggest.count ? "Top \(model.biggest.count.formatted()) of " : "") + "\(model.biggestTotal.count.formatted()) files and apps, \(model.biggestTotal.size.bytes)").font(.system(size: 13, weight: .bold)).padding(.leading, 6)
+                let all = "\(model.biggestTotal.count.formatted()) files and apps, \(model.biggestTotal.size.bytes)"
+                ViewThatFits(in: .horizontal) {
+                    if model.biggestTotal.count > model.biggest.count { Text("Top \(model.biggest.count.formatted()) of \(all)") }
+                    Text(all)
+                }
+                .font(.system(size: 13, weight: .bold)).lineLimit(1).padding(.leading, 6)
             }
             Spacer(minLength: 12)
             Button { model.rescan() } label: { Image(systemName: model.isRescanning ? "hourglass" : "arrow.clockwise") }
@@ -269,21 +285,28 @@ struct StageArea: View {
     }
 
     private var crumbs: some View {
-        let trail = model.breadcrumb
-        // Long trails keep the start and the last three.
-        let shown = trail.count > 5 ? [trail[0]] + trail.suffix(3) : trail
+        let count = model.breadcrumb.count
+        // Long trails keep the start and the last three, and fewer where there is no room for them.
+        return ViewThatFits(in: .horizontal) {
+            trail(last: count > 5 ? 3 : count - 1)
+            if count > 3 { trail(last: 2) }
+            if count > 2 { trail(last: 1) }
+        }
+        .font(.system(size: 13))
+    }
+    private func trail(last: Int) -> some View {
+        let trail = model.breadcrumb, shown = trail.prefix(1) + trail.dropFirst().suffix(last)
         return HStack(spacing: 5) {
             ForEach(Array(shown.enumerated()), id: \.element) { index, level in
                 if index > 0 {
-                    Text(index == 1 && trail.count > 5 ? "›  …  ›" : "›").foregroundStyle(Theme.muted.opacity(0.7))
+                    Text(index == 1 && shown.count < trail.count ? "›  …  ›" : "›").foregroundStyle(Theme.muted.opacity(0.7))
                 }
                 let last = index == shown.count - 1
                 let title = Text(model.title(level)).fontWeight(last ? .bold : .regular).foregroundStyle(last ? Theme.text : Theme.muted)
                 if last { title.lineLimit(1).truncationMode(.middle).layoutPriority(1) }
-                else { Button { model.go(to: level) } label: { title.lineLimit(1).truncationMode(.middle).contentShape(.rect) }.buttonStyle(.plain) }
+                else { Button { model.go(to: level) } label: { title.lineLimit(1).truncationMode(.middle).contentShape(.rect) }.buttonStyle(.plain).noted("crumb") }
             }
         }
-        .font(.system(size: 13))
     }
 }
 
@@ -306,7 +329,7 @@ struct TabSwitch: View {
                 .background { if on { Capsule().fill(Theme.sand).matchedGeometryEffect(id: "on", in: space) } }
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).noted(title)
     }
 }
 
@@ -337,7 +360,7 @@ struct FilterRow: View {
                     .padding(.horizontal, 9).frame(height: 28)
                     .background(on ? Theme.sand : Theme.raised, in: .capsule).overlay(Capsule().strokeBorder(Theme.hairline)).contentShape(.capsule)
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).noted("chip")
             }
         }
     }
@@ -346,8 +369,14 @@ struct FilterRow: View {
 struct FilterMenus: View {
     @Bindable var model: AppModel
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            menus(ageTitle(model.age))
+            menus(model.age == .halfYear ? "Idle 6 months" : model.age == .year ? "Idle 1 year" : ageTitle(model.age))
+        }
+    }
+    private func menus(_ age: String) -> some View {
         HStack(spacing: 6) {
-            menu(ageTitle(model.age)) { ForEach(AppModel.Age.allCases, id: \.self) { age in Button(ageTitle(age)) { model.age = age } } }
+            menu(age) { ForEach(AppModel.Age.allCases, id: \.self) { age in Button(ageTitle(age)) { model.age = age } } }
             menu("Over " + model.minimumSize.bytes) { ForEach([50, 100, 500, 1000] as [Int64], id: \.self) { size in Button("Over " + (size * 1_000_000).bytes) { model.minimumSize = size * 1_000_000 } } }
         }
     }
@@ -360,7 +389,7 @@ struct FilterMenus: View {
                 .font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.text).fixedSize()
                 .padding(.horizontal, 11).frame(height: 28).background(Theme.raised, in: .capsule).overlay(Capsule().strokeBorder(Theme.hairline))
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().noted("menu")
     }
 }
 

@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// `<app> --shots FOLDER [--real] [--no-access]` draws every screen into PNG files at 2x and quits. Nothing is moved or
+/// `<app> --shots FOLDER [--real] [--no-access] [--small]` draws every screen into PNG files at 2x and quits. Nothing is moved or
 /// changed, no window comes to the front, and no screen recording is involved.
 @MainActor
 enum Shots {
@@ -14,7 +14,7 @@ enum Shots {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         Task { @MainActor in
-            await take(folder, real: real, frames: arguments.contains("--frames"))
+            await take(folder, real: real, frames: arguments.contains("--frames"), small: arguments.contains("--small"))
             exit(0)
         }
         app.run()
@@ -52,9 +52,9 @@ enum Shots {
         }
     }
 
-    private static func take(_ folder: URL, real: Bool, frames: Bool) async {
+    private static func take(_ folder: URL, real: Bool, frames: Bool, small: Bool) async {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let model = real ? AppModel() : AppModel(home: "/Users/demo", isDemo: true)
+        let model = small ? SmallWindow.model() : real ? AppModel() : AppModel(home: "/Users/demo", isDemo: true)
         model.showsThumbnails = false
         if !real { model.usage = Demo.usage; model.purgeable = 14_200_000_000; model.hasFullAccess = Demo.hasFullAccess }
         // @Sendable, because SwiftUI may call it while it draws on another thread.
@@ -63,7 +63,7 @@ enum Shots {
         window.titlebarAppearsTransparent = true
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = host
-        window.setContentSize(CGSize(width: 1360, height: 860))
+        window.setContentSize(small ? WindowSize.smallest : WindowSize.usual)
         Backdrop.window = window
 
         func settle(_ seconds: Double = 0.9) async { host.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .seconds(seconds)); host.layoutSubtreeIfNeeded() }
@@ -79,6 +79,10 @@ enum Shots {
             return find(host)
         }
 
+        if small {
+            for screen in SmallWindow.screens { screen.show(model); await settle(1.2); await icons(); save(screen.name) }
+            return
+        }
         if frames { await zoom(model, settle, save, stage); return }
         await settle(1.4); save("1-start")
         if real {

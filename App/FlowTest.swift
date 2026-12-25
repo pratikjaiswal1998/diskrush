@@ -158,6 +158,8 @@ enum FlowTest {
         model.search = ""; model.kinds = []; model.choose(.folders)
         window.setContentSize(CGSize(width: 1080, height: 700))
         expect(await settled() && stage()?.isInPlace == true, "a smaller window lays out again")
+        window.setContentSize(WindowSize.smallest)
+        expect(await settled() && stage()?.isInPlace == true, "and so does the smallest one")
     }
 }
 #endif

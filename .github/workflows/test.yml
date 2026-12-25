@@ -104,7 +104,7 @@ jobs:
           open "$APP" & sleep 8
           screencapture -x pictures/9-first-open.png
       - name: Interface self-test
-        timeout-minutes: 5
+        timeout-minutes: 8
         if: always()
         run: scripts/known-fault.sh ${{ matrix.os }} scripts/flow-test.sh debug/*.app
       - name: Pictures with demo data
@@ -113,6 +113,7 @@ jobs:
         run: |
           APP=$(ls -d debug/*.app)
           "$APP/Contents/MacOS/$(basename "$APP" .app)" --shots "$PWD/pictures"
+          "$APP/Contents/MacOS/$(basename "$APP" .app)" --shots "$PWD/pictures/small" --small
           mv download/window.png pictures/0-real-window.png || true
           test -s pictures/3-map.png
       - name: Where it crashed

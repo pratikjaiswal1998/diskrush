@@ -168,7 +168,9 @@ final class StageNSView: NSView {
 
     private unowned let model: AppModel
     /// The side panel floats over this much of the stage. Orbs fly under it, but none rests there.
-    private let leftInset: Double
+    var leftInset: Double {
+        didSet { if leftInset != oldValue { laidOut = .zero; needsLayout = true } }
+    }
     private var token = -1
     private var current = OrbGroup(place: .none)
     private var leaving: [OrbGroup] = []
@@ -682,6 +684,7 @@ struct StageView: NSViewRepresentable {
     var leftInset = 0.0
     func makeNSView(context: Context) -> StageNSView { StageNSView(model: model, leftInset: leftInset) }
     func updateNSView(_ view: StageNSView, context: Context) {
+        view.leftInset = leftInset
         view.show(model.stage, selected: Set(model.visibleItems.lazy.filter { model.isSelected($0) }.map(\.id)), hovered: model.hovered, kind: model.highlightedKind)
     }
 }
