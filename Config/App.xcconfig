@@ -1,0 +1,11 @@
+// The name of the app, everywhere a person sees it, and its identifier. Nothing else spells them out,
+// apart from the project and scheme, which carry the same name.
+APP_NAME = DiskRush
+APP_ID = io.github.pratikjaiswal1998.diskrush
+
+// Signed for this Mac only, so anyone can build the app without an Apple account.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+PROVISIONING_PROFILE_SPECIFIER =
+// Your own signing goes in Local.xcconfig, which stays out of git.
+#include? "Local.xcconfig"

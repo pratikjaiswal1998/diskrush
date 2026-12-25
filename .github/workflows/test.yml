@@ -1,0 +1,91 @@
+name: Test
+
+# Builds the download once, then tries it on Macs it wasn't built on, Intel included.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
+          xcodebuild -version; sw_vers
+      - name: The download
+        run: scripts/package.sh
+      - name: A test build with demo data, for both kinds of Mac
+        run: |
+          NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
+          xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -configuration Debug -derivedDataPath build -destination 'generic/platform=macOS' ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build -quiet
+          mkdir debug && ditto -c -k --keepParent "build/Build/Products/Debug/$NAME.app" debug/app.zip
+      - uses: actions/upload-artifact@v7
+        with: { name: download, path: dist, if-no-files-found: error }
+      - uses: actions/upload-artifact@v7
+        with: { name: debug, path: debug, if-no-files-found: error }
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, macos-26-intel, macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: download, path: download }
+      - uses: actions/download-artifact@v8
+        with: { name: debug, path: debug }
+      - name: Newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
+          xcodebuild -version; sw_vers; uname -m
+          ditto -x -k debug/app.zip debug
+          mkdir -p pictures
+      - name: The download
+        run: scripts/try-download.sh "$PWD/download" --window
+      - name: First open, as a stranger sees it
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p stranger disk
+          hdiutil attach download/*.dmg -mountpoint "$PWD/disk" -nobrowse -readonly -quiet
+          cp -R disk/*.app stranger/ && hdiutil detach "$PWD/disk" -quiet
+          APP=$(ls -d stranger/*.app)
+          xattr -w com.apple.quarantine "0181;$(printf %x "$(date +%s)");Safari;" "$APP"
+          spctl --status || true
+          spctl -a -vv -t exec "$APP" || true
+          open "$APP" & sleep 8
+          screencapture -x pictures/9-first-open.png
+      - name: Interface self-test
+        if: always()
+        run: scripts/flow-test.sh debug/*.app
+      - name: Pictures with demo data
+        if: always()
+        run: |
+          APP=$(ls -d debug/*.app)
+          "$APP/Contents/MacOS/$(basename "$APP" .app)" --shots "$PWD/pictures"
+          mv download/window.png pictures/0-real-window.png || true
+          test -s pictures/3-map.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "pictures-${{ matrix.os }}", path: pictures }
+      - name: All tests, built on this Mac
+        if: always()
+        run: |
+          NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
+          xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -derivedDataPath build -destination "platform=macOS,arch=$(uname -m)" test

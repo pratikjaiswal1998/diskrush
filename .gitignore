@@ -1,0 +1,9 @@
+build/
+build-tests/
+DerivedData/
+xcuserdata/
+.DS_Store
+*.xcresult
+shots/
+Config/Local.xcconfig
+dist/
