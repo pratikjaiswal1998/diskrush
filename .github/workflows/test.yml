@@ -16,11 +16,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: test-${{ github.ref }}
+  # A run for a published release goes on beside the one that tests its commit.
+  group: test-${{ github.ref }}-${{ inputs.release }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: inputs.release == ''
     runs-on: macos-15-intel # the kind that is free most often; it builds for both
     timeout-minutes: 30
     steps:
@@ -47,8 +49,10 @@ jobs:
         timeout-minutes: 3
         with: { name: debug, path: debug, if-no-files-found: error }
 
+  # With "release" given, only the published file is tried. The push of its commit has run all the tests.
   try:
     needs: build
+    if: ${{ !cancelled() && (inputs.release != '' || needs.build.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
@@ -78,17 +82,22 @@ jobs:
           echo "${SUM#sha256:}  $NAME.dmg" | tee "$NAME.dmg.sha256"
       - uses: actions/download-artifact@v8
         timeout-minutes: 3
+        if: inputs.release == ''
         with: { name: debug, path: debug }
       - name: Newest Xcode
         timeout-minutes: 3
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
           xcodebuild -version; sw_vers; uname -m
-          ditto -x -k debug/app.zip debug
+          [[ ! -f debug/app.zip ]] || ditto -x -k debug/app.zip debug
           mkdir -p pictures
       - name: The download
         timeout-minutes: 10
         run: scripts/known-fault.sh ${{ matrix.os }} scripts/try-download.sh "$PWD/download" --window
+      - name: Its window
+        if: always()
+        timeout-minutes: 1
+        run: mv download/window.png pictures/0-real-window.png || true
       - name: First open, as a stranger sees it
         timeout-minutes: 3
         if: always()
@@ -105,19 +114,18 @@ jobs:
           screencapture -x pictures/9-first-open.png
       - name: Interface self-test
         timeout-minutes: 8
-        if: always()
+        if: always() && inputs.release == ''
         run: scripts/known-fault.sh ${{ matrix.os }} scripts/flow-test.sh debug/*.app
       - name: Pictures with demo data
         timeout-minutes: 5
-        if: always()
+        if: always() && inputs.release == ''
         run: |
           APP=$(ls -d debug/*.app)
           "$APP/Contents/MacOS/$(basename "$APP" .app)" --shots "$PWD/pictures"
           "$APP/Contents/MacOS/$(basename "$APP" .app)" --shots "$PWD/pictures/small" --small
-          mv download/window.png pictures/0-real-window.png || true
           test -s pictures/3-map.png
       - name: Where it crashed
-        if: failure()
+        if: failure() && inputs.release == ''
         timeout-minutes: 4
         run: |
           NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
@@ -130,7 +138,7 @@ jobs:
         if: always()
         with: { name: "pictures-${{ matrix.os }}", path: pictures }
       - name: Does this Mac give icons?
-        if: always()
+        if: always() && inputs.release == ''
         timeout-minutes: 3
         run: |
           swiftc scripts/icon-check.swift -o icon-check
@@ -142,12 +150,12 @@ jobs:
           else wait $CHECK; fi
       - name: All tests, built on this Mac
         timeout-minutes: 12
-        if: always()
+        if: always() && inputs.release == ''
         run: |
           NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
           xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -derivedDataPath build -destination "platform=macOS,arch=$(uname -m)" test
       - name: Speed, in an optimised build
-        if: always()
+        if: always() && inputs.release == ''
         timeout-minutes: 8
         run: |
           NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)

@@ -6,16 +6,19 @@ struct MapView: View {
         GeometryReader { space in
             let panel = Self.panelWidth(in: space.size.width)
             ZStack {
-                StageView(model: model, leftInset: panel + 20)
+                StageView(model: model, leftInset: Double(panel) + 20)
                 HStack(spacing: 0) {
                     SidePanel(model: model).frame(width: panel).padding(10)
-                    StageArea(model: model, leftInset: panel + 20)
+                    StageArea(model: model, leftInset: Double(panel) + 20)
                 }
             }
         }
     }
     /// 340 points, and less only in a window that is narrower than 1080.
-    static func panelWidth(in window: Double) -> Double { min(340, max(270, 270 + (window - WindowSize.smallest.width) * 70 / 220)).rounded() }
+    static func panelWidth(in window: CGFloat) -> CGFloat {
+        let extra: CGFloat = (window - WindowSize.smallest.width) * 70 / 220
+        return min(340, max(270, 270 + extra)).rounded()
+    }
 }
 
 // MARK: Left

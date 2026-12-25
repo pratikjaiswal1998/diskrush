@@ -62,11 +62,12 @@ enum SmallWindow {
             host.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .seconds(0.8)); host.layoutSubtreeIfNeeded()
             let usable = ButtonNote.all.filter { $0.value.name.isEmpty && $0.value.isEnabled }
             expect(host.bounds.size == inside.size && usable.count == screen.buttons, "\(screen.name): \(usable.count) of \(screen.buttons) buttons in the smallest window")
-            var unreached: [Double] = []
+            var unreached: [CGFloat] = []
             for (id, button) in usable {
                 let label = button.wanted.width <= button.frame.width + 0.5 && button.wanted.height <= button.frame.height + 0.5
                 expect(inside.contains(button.frame) && label, "\(screen.name): the button at \(button.frame) is inside and has room for its words")
-                for x in [button.frame.midX, button.frame.minX + 8, button.frame.maxX - 8] {
+                let spots: [CGFloat] = [button.frame.midX, button.frame.minX + 8, button.frame.maxX - 8]
+                for x in spots {
                     let before = ButtonNote.all[id]?.presses ?? 0
                     send(.leftMouseDown, CGPoint(x: x, y: button.frame.midY))
                     let reached = await until(1) { (ButtonNote.all[id]?.presses ?? 0) == before + 1 }

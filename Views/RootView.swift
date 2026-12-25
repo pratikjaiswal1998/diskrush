@@ -77,15 +77,21 @@ struct StartView: View {
 
     var body: some View {
         // Everything has its full size from a height of 700 points.
-        GeometryReader { space in content(small: min(1, max(0, (700 - space.size.height) / 180))) }
+        GeometryReader { space in content(small: Self.shrink(space.size.height)) }
+    }
+    /// 0 at full size, 1 in the smallest window. With types, because Xcode 26 can't tell which division is meant.
+    private static func shrink(_ height: CGFloat) -> CGFloat {
+        let missing: CGFloat = (700 - height) / 180
+        return min(1, max(0, missing))
     }
 
-    private func content(small: Double) -> some View {
-        VStack(spacing: 0) {
+    private func content(small: CGFloat) -> some View {
+        let orb: CGFloat = 300 - 116 * small
+        return VStack(spacing: 0) {
             Theme.headline("See what’s", accent: "heavy", size: 52 - 12 * small)
             if let usage = model.usage {
                 LiquidOrb(fraction: Double(usage.containerUsed) / Double(max(usage.containerTotal, 1)), used: usage.containerUsed, free: usage.containerFree)
-                    .frame(width: 300 - 116 * small, height: 300 - 116 * small).padding(.vertical, 30 - 14 * small)
+                    .frame(width: orb, height: orb).padding(.vertical, 30 - 14 * small)
             }
             Button("Scan Macintosh HD") { model.scan(nil) }.buttonStyle(AccentButton(height: 52)).keyboardShortcut(.defaultAction)
             HStack(spacing: 6) {
@@ -166,7 +172,8 @@ struct LiquidOrb: View {
     var body: some View {
         GeometryReader { space in
             // The words shrink less than the glass.
-            let r = space.size.width / 2, words = 1 - (1 - min(1, r / 150)) * 0.6
+            let r: CGFloat = space.size.width / 2
+            let words: CGFloat = 0.4 + 0.6 * min(1, r / 150)
             ZStack {
                 Liquid(level: level)
                     .fill(LinearGradient(colors: [Theme.sand.opacity(0.36), Theme.sand.opacity(0.16)], startPoint: UnitPoint(x: 0.5, y: 1 - fraction), endPoint: .bottom))

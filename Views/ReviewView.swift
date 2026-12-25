@@ -54,7 +54,7 @@ private struct ConfirmCard: View {
                     }
                 }
             }
-            .frame(maxHeight: min(340, items.reduce(0) { $0 + ($1.verdict.level == .caution ? 76 : 54) }))
+            .frame(maxHeight: min(340, listHeight(items)))
             .padding(.top, 14).padding(.bottom, 20)
             if let back = model.comesBack, Double(model.selectedSize - back) > Double(model.selectedSize) * 0.02 {
                 Text("About \(back.bytes) comes back once the Trash is empty. The rest is shared with copies or snapshots.")
@@ -66,6 +66,9 @@ private struct ConfirmCard: View {
         }
     }
 
+    private func listHeight(_ items: [Selected]) -> CGFloat {
+        items.reduce(CGFloat(0)) { sum, item in sum + (item.verdict.level == .caution ? 76 : 54) }
+    }
     private func row(_ item: Selected) -> some View {
         HStack(spacing: 11) {
             FileIcon(path: item.path, name: item.name, isFolder: isFolder(item), demo: model.isDemo, size: 30)

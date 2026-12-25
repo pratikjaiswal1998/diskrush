@@ -82,7 +82,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 window.setFrame(CGRect(origin: laptop.origin, size: window.minSize), display: true)
                 try? await Task.sleep(for: .seconds(1))
                 print("smallest \(window.frame.size), content \(window.contentView?.frame.size ?? .zero), minimum \(window.minSize) and \(window.contentMinSize)")
-                for x in [310.0, 348, window.frame.width - 230, window.frame.width - 160, window.frame.width - 70] {
+                let width: CGFloat = window.frame.width
+                let spots: [CGFloat] = [310, 348, width - 230, width - 160, width - 70]
+                for x in spots {
                     let p = CGPoint(x: x, y: frame.bounds.height - 32)
                     print("click at \(Int(x)),32 goes to \(frame.hitTest(p).map { String(describing: type(of: $0)) } ?? "nothing")")
                 }
