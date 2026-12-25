@@ -343,7 +343,9 @@ final class StageNSView: NSView {
         var tweens: [Tween] = []
         func add(_ layer: CALayer, small: Pose, large: Pose, fade: Double, delayIn: Double = 0, delayOut: Double = 0) {
             // Whatever is on screen starts from where it is now.
-            let outerSide = outer.orbs.contains { $0.layer === layer }
+            // (By identity: Xcode 26 doesn't let the closure capture the layer itself.)
+            let this = ObjectIdentifier(layer)
+            let outerSide = outer.orbs.contains { ObjectIdentifier($0.layer) == this }
             let visibleNow = outerSide == entering
             tweens.append(Tween(layer: layer, from: visibleNow ? pose(layer) : (entering ? small : large), to: entering ? large : small,
                                 fade: fade, fadeDelay: entering ? delayIn : delayOut))
