@@ -32,10 +32,11 @@ for folder in "$TEMP/files" "$TEMP/link" "$XCODE" /usr; do
 done
 
 if [[ "${2:-}" == "--window" ]]; then
-  open "$APP"
+  open "$APP" --args --scan /Applications
   swift "$HERE/window-check.swift" "$NAME"
-  sleep 10
-  pgrep -x "$NAME" >/dev/null && echo "still running after 10 seconds"
+  sleep 30
+  pgrep -x "$NAME" >/dev/null || { echo "THE APP IS GONE"; exit 1; }
+  echo "still running after 30 seconds and a scan of /Applications"
   # Only on test machines: elsewhere macOS would ask the person for permission.
   [[ -z "${CI:-}" ]] || screencapture -x "$1/window.png" || true
   pkill -x "$NAME"

@@ -59,6 +59,25 @@ struct WaitingTests {
         #expect(calls.value == 1 && icons.pending == 0)
     }
 
+    /// The real icon service, asked and drawn on the icon queue, by type and by path.
+    @Test(.timeLimit(.minutes(1))) func realIconsAreDrawnOffTheMainThread() async throws {
+        let f = try Fixture()
+        let types = ["", "app", "photoslibrary", "fcpbundle", "logicx", "gguf", "safetensors", "mov", "zip", "psd", "caf", "db", "no such type"]
+        var requests = [IconRequest(path: "/", type: "", isFolder: true, pixels: 48), IconRequest(path: "/Applications", type: "", isFolder: true, pixels: 60),
+                        IconRequest(path: "/System/Applications/Calculator.app", type: "app", isFolder: false, pixels: 48),
+                        IconRequest(path: f.at("gone.mov"), type: "mov", isFolder: false, pixels: 48)]
+        for (i, type) in types.enumerated() {
+            let name = "\(i)" + (type.isEmpty ? "" : "." + type)
+            try f.file(name, 10)
+            for isFolder in [false, true] { requests.append(IconRequest(path: nil, type: type, isFolder: isFolder, pixels: 48)) }
+            requests.append(IconRequest(path: f.at(name), type: type, isFolder: false, pixels: 60))
+        }
+        for request in requests {
+            let icon = await Icons.shared.icon(request)
+            #expect(icon?.image.width == request.pixels, "\(request)")
+        }
+    }
+
     @Test func aSlowAnswerComesLater() async {
         #expect(Waiting.atMost(5, for: { 1 }) == 1)
         let late = Guarded<Int>(0), hold = DispatchSemaphore(value: 0)

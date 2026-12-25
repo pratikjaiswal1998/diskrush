@@ -119,7 +119,8 @@ jobs:
         if: failure()
         timeout-minutes: 4
         run: |
-          sleep 5; cat ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -c 60000 || true
+          NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
+          sleep 5; cat ~/Library/Logs/DiagnosticReports/"$NAME"*.ips 2>/dev/null | head -c 200000 || true
           APP=$(ls -d debug/*.app)
           sudo DevToolsSecurity -enable || true
           lldb --batch -o run -k bt -k quit -- "$APP/Contents/MacOS/$(basename "$APP" .app)" --shots "$PWD/again" 2>&1 | tail -80

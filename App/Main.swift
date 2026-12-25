@@ -46,6 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG || REPORTS
         ZoomReport.startIfAsked(model)
         #endif
+        // `open -a <app> --args --scan FOLDER` starts with that folder, as if it had been chosen.
+        let arguments = CommandLine.arguments
+        if let at = arguments.firstIndex(of: "--scan"), at + 1 < arguments.count { model.scan(arguments[at + 1].trimmedSlash) }
         keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [model] event in
             // Typing in the search field keeps its normal keys, and so do panels.
             if event.window?.firstResponder is NSText || event.window !== Backdrop.window { return event }

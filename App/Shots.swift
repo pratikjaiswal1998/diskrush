@@ -57,7 +57,8 @@ enum Shots {
         let model = real ? AppModel() : AppModel(home: "/Users/demo", isDemo: true)
         model.showsThumbnails = false
         if !real { model.usage = Demo.usage; model.purgeable = 14_200_000_000; model.hasFullAccess = Demo.hasFullAccess }
-        let host = NSHostingView(rootView: RootView(model: model).transaction { $0.disablesAnimations = true })
+        // @Sendable, because SwiftUI may call it while it draws on another thread.
+        let host = NSHostingView(rootView: RootView(model: model).transaction { @Sendable in $0.disablesAnimations = true })
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1360, height: 860), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.appearance = NSAppearance(named: .darkAqua)
