@@ -40,7 +40,7 @@ struct MainApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     #if DEBUG
-    let model = SmallWindow.isAsked ? SmallWindow.model() : AppModel()
+    let model = SmallWindow.isAsked || ClickReport.isAsked ? SmallWindow.model() : AppModel()
     #else
     let model = AppModel()
     #endif
@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// which views get clicks along the top, and quits.
     func applicationWillFinishLaunching(_ notification: Notification) {
         SmallWindow.runIfAsked(model)
+        ClickReport.runIfAsked(model)
         guard let at = CommandLine.arguments.firstIndex(of: "--window-check"), at + 1 < CommandLine.arguments.count else { return }
         let file = URL(filePath: CommandLine.arguments[at + 1])
         Task { @MainActor in

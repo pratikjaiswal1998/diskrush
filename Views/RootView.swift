@@ -134,7 +134,11 @@ struct AccessCard: View {
         .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 14)
         .frame(maxWidth: 640)
         .background(Theme.panel, in: .rect(cornerRadius: 16))
+        #if DEBUG
+        .overlay { if ClickReport.hasBorder { RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.hairline).allowsHitTesting(ClickReport.borderTakesClicks) } }
+        #else
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.hairline))
+        #endif
     }
 }
 
