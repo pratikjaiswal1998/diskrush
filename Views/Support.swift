@@ -31,7 +31,12 @@ struct WindowReader: NSViewRepresentable {
             guard let window else { return }
             Backdrop.window = window
             // An empty toolbar moves the window's three buttons down and in, onto the side panel.
-            if window.toolbar == nil { window.toolbar = NSToolbar() }
+            if window.toolbar == nil {
+                let toolbar = NSToolbar()
+                // Nothing to show as icons or text, so no menu for it either.
+                if #available(macOS 15, *) { toolbar.allowsDisplayModeCustomization = false }
+                window.toolbar = toolbar
+            }
             window.toolbarStyle = .unified
             window.titlebarSeparatorStyle = .none
         }
@@ -71,6 +76,13 @@ struct ItemIcon: View {
     }
 }
 
+extension View {
+    /// A thin line around something. It never takes a click: on macOS 15 and 26 it could take those of the buttons inside.
+    func outline(_ shape: some InsettableShape, _ color: Color) -> some View {
+        overlay(shape.strokeBorder(color).allowsHitTesting(false))
+    }
+}
+
 struct AccentButton: ButtonStyle {
     var height: CGFloat = 48
     var fullWidth = false
@@ -97,7 +109,7 @@ struct QuietButton: ButtonStyle {
             .foregroundStyle(configuration.isPressed ? Theme.text : Theme.sand).lineLimit(1).fixedSize()
             .padding(.horizontal, 14).frame(height: 32)
             .background(filled ? Theme.raised : .clear, in: .capsule)
-            .overlay { if filled { Capsule().strokeBorder(Theme.hairlineStrong) } }
+            .outline(Capsule(), filled ? Theme.hairlineStrong : .clear)
             .contentShape(.capsule)
             .noted(pressed: configuration.isPressed)
     }
@@ -110,7 +122,7 @@ struct RoundButton: ButtonStyle {
             .foregroundStyle(isEnabled ? Theme.text : Theme.muted.opacity(0.5))
             .frame(width: 30, height: 30)
             .background(configuration.isPressed ? Theme.sand.opacity(0.2) : Theme.raised, in: .circle)
-            .overlay(Circle().strokeBorder(Theme.hairline))
+            .outline(Circle(), Theme.hairline)
             .contentShape(.circle)
             .noted(pressed: configuration.isPressed)
     }
@@ -133,14 +145,15 @@ struct ButtonNote: ViewModifier {
     let name: String
     let pressed: Bool
     @State private var id = UUID()
+    @State private var frame: CGRect?
     /// The size it would have with all the room it wants.
     @State private var wanted = CGSize.zero
     @Environment(\.isEnabled) private var isEnabled
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                Self.all[id] = Entry(name: name, frame: frame, isEnabled: isEnabled, presses: Self.all[id]?.presses ?? 0, wanted: wanted)
-            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { note($0) }
+            // A list takes rows out and puts them back in the same place.
+            .onAppear { if let frame, Self.all[id] == nil { note(frame) } }
             .onChange(of: isEnabled) { Self.all[id]?.isEnabled = isEnabled }
             .onChange(of: pressed) { if pressed { Self.all[id]?.presses += 1 } }
             .background {
@@ -149,6 +162,10 @@ struct ButtonNote: ViewModifier {
                 }
             }
             .onDisappear { Self.all[id] = nil }
+    }
+    private func note(_ now: CGRect) {
+        frame = now
+        Self.all[id] = Entry(name: name, frame: now, isEnabled: isEnabled, presses: Self.all[id]?.presses ?? 0, wanted: wanted)
     }
 }
 #endif

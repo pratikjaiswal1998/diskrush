@@ -12,15 +12,15 @@ BIN="$1/Contents/MacOS/$(basename "$1" .app)"
 
 run() {
   "$BIN" "$@" & APP=$!
-  for (( i = 0; i < 180; i++ )); do
+  for (( i = 0; i < 360; i++ )); do
     kill -0 $APP 2>/dev/null || { wait $APP; return; }
     sleep 1
   done
-  echo "STUCK for 3 minutes. This is what it is doing:"
+  echo "STUCK for 6 minutes. This is what it is doing:"
   sample $APP 3 -mayDie 2>/dev/null | head -150 || true
   kill -9 $APP
   return 1
 }
 run --flow-test "$FOLDER"
-echo "== Every button in the smallest window"
-run --small-window-test
+echo "== Every button, in a usual and in the smallest window"
+run --button-test

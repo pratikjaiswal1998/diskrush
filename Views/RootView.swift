@@ -5,7 +5,8 @@ struct RootView: View {
     @Bindable var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var isDropping = false
-    @State private var titleBar: CGFloat = 0
+    /// Starts high: too low, and a small window would grow while it opens.
+    @State private var titleBar: CGFloat = 66
 
     var body: some View {
         ZStack {
@@ -32,7 +33,7 @@ struct RootView: View {
         .ignoresSafeArea()
         // macOS adds the title bar's height to the smallest height, although this view is under it.
         .frame(minWidth: WindowSize.smallest.width, minHeight: WindowSize.smallest.height - titleBar)
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { titleBar = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { if $0 > 40 { titleBar = $0 } } // Less is only for a moment, before the toolbar, or in full screen.
         .background(WindowReader())
         .preferredColorScheme(.dark)
         .quickLookPreview($model.previewURL)
@@ -66,7 +67,7 @@ struct MessageBar: View {
         }
         .padding(.leading, 16).padding(.trailing, 4).frame(height: 44)
         .background(Theme.raised, in: .capsule)
-        .overlay(Capsule().strokeBorder(Theme.hairlineStrong))
+        .outline(Capsule(), Theme.hairlineStrong)
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .padding(.top, 58)
     }
@@ -134,11 +135,7 @@ struct AccessCard: View {
         .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 14)
         .frame(maxWidth: 640)
         .background(Theme.panel, in: .rect(cornerRadius: 16))
-        #if DEBUG
-        .overlay { if ClickReport.hasBorder { RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.hairline).allowsHitTesting(ClickReport.borderTakesClicks) } }
-        #else
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.hairline))
-        #endif
+        .outline(RoundedRectangle(cornerRadius: 16), Theme.hairline)
     }
 }
 

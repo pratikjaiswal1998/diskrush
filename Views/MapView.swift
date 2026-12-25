@@ -44,7 +44,7 @@ struct SidePanel: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.panel, in: .rect(cornerRadius: 18))
         .clipShape(.rect(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.hairline))
+        .outline(RoundedRectangle(cornerRadius: 18), Theme.hairline)
     }
 
     private var search: some View {
@@ -54,7 +54,7 @@ struct SidePanel: View {
         }
         .font(.system(size: 13)).padding(.horizontal, 11).frame(height: 32)
         .background(Theme.raised, in: .rect(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.hairline))
+        .outline(RoundedRectangle(cornerRadius: 9), Theme.hairline)
     }
 
     private var accessNote: some View {
@@ -156,7 +156,7 @@ struct ItemRow: View {
         .padding(.horizontal, 8).frame(height: 46)
         .overlay(alignment: .bottomLeading) { share.padding(.leading, 65).padding(.trailing, 8) }
         .background(hovered ? Theme.sand.opacity(0.08) : .clear, in: .rect(cornerRadius: 10))
-        .overlay { if hovered, model.hoverSource == .list { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.sand.opacity(0.28)) } }
+        .overlay { if hovered, model.hoverSource == .list { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.sand.opacity(0.28)).allowsHitTesting(false) } }
         .contentShape(.rect).noted("row")
         .onHover { if $0 { model.hover(item.id, from: .list); model.hoverCircle = nil } else { model.unhover(item.id) } }
         .onTapGesture { model.open(item.id) }
@@ -321,7 +321,7 @@ struct TabSwitch: View {
             part("Folders", .folders)
             part("Biggest files", .biggest)
         }
-        .padding(3).background(Theme.raised, in: .capsule).overlay(Capsule().strokeBorder(Theme.hairline))
+        .padding(3).background(Theme.raised, in: .capsule).outline(Capsule(), Theme.hairline)
         .animation(Motion.settle, value: model.tab)
     }
     private func part(_ title: String, _ tab: AppModel.Tab) -> some View {
@@ -339,15 +339,15 @@ struct TabSwitch: View {
 struct FilterRow: View {
     let model: AppModel
     var body: some View {
-        // Scrolls sideways in a narrow window, and only then.
+        // Without the sizes in a narrow window. Never in a ScrollView: under the toolbar, one takes the clicks from
+        // the buttons above it on macOS 26.
         ViewThatFits(in: .horizontal) {
-            chips
-            ScrollView(.horizontal) { chips.padding(.trailing, 28) }.scrollIndicators(.never)
-                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+            chips(short: false)
+            chips(short: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    private var chips: some View {
+    private func chips(short: Bool) -> some View {
         HStack(spacing: 5) {
             ForEach(model.chipTotals, id: \.kind) { entry in
                 let on = model.kinds.contains(entry.kind)
@@ -356,14 +356,15 @@ struct FilterRow: View {
                 } label: {
                     HStack(spacing: 5) {
                         Circle().fill(entry.kind.color).frame(width: 7, height: 7)
-                        Text(entry.kind.title).fontWeight(.medium)
-                        Text(entry.size.shortBytes).foregroundStyle(on ? Theme.base.opacity(0.75) : Theme.muted)
+                        Text(short && entry.kind.legendKind == .other ? "Other" : entry.kind.title).fontWeight(.medium)
+                        if !short { Text(entry.size.shortBytes).foregroundStyle(on ? Theme.base.opacity(0.75) : Theme.muted) }
                     }
                     .font(.system(size: 11.5)).foregroundStyle(on ? Theme.base : Theme.text).lineLimit(1).fixedSize()
                     .padding(.horizontal, 9).frame(height: 28)
-                    .background(on ? Theme.sand : Theme.raised, in: .capsule).overlay(Capsule().strokeBorder(Theme.hairline)).contentShape(.capsule)
+                    .background(on ? Theme.sand : Theme.raised, in: .capsule).outline(Capsule(), Theme.hairline).contentShape(.capsule)
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).noted("chip")
+                .buttonStyle(.plain).help(short ? "\(entry.kind.title), \(entry.size.bytes)" : "")
+                .accessibilityLabel("\(entry.kind.title), \(entry.size.bytes)").accessibilityAddTraits(on ? .isSelected : []).noted("chip")
             }
         }
     }
@@ -390,7 +391,7 @@ struct FilterMenus: View {
         Menu(content: content) {
             HStack(spacing: 5) { Text(title); Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)) }
                 .font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.text).fixedSize()
-                .padding(.horizontal, 11).frame(height: 28).background(Theme.raised, in: .capsule).overlay(Capsule().strokeBorder(Theme.hairline))
+                .padding(.horizontal, 11).frame(height: 28).background(Theme.raised, in: .capsule).outline(Capsule(), Theme.hairline)
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().noted("menu")
     }
@@ -426,7 +427,7 @@ struct Basket: View {
                     Button("Review") { model.openReview() }.buttonStyle(AccentButton(height: 42))
                 }
                 .padding(.trailing, 5).frame(height: 52)
-                .background(Theme.raised, in: .capsule).overlay(Capsule().strokeBorder(Theme.hairlineStrong))
+                .background(Theme.raised, in: .capsule).outline(Capsule(), Theme.hairlineStrong)
                 .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
                 .transition(calm ? .opacity : .move(edge: .bottom))
             }
@@ -495,7 +496,7 @@ struct Tooltip: View {
         }
         .padding(13).frame(width: 250, alignment: .leading)
         .background(Theme.raised, in: .rect(cornerRadius: 13))
-        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Theme.hairlineStrong))
+        .outline(RoundedRectangle(cornerRadius: 13), Theme.hairlineStrong).noted("card")
         .shadow(color: .black.opacity(0.4), radius: 16, y: 6)
     }
     private var kinds: [(FileKind, Int64)] {

@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-26-intel]
+        os: [macos-15-intel, macos-15, macos-26-intel, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -25,26 +25,14 @@ jobs:
           xcodebuild -version; sw_vers
           xcodebuild -project DiskRush.xcodeproj -scheme DiskRush -configuration Debug -derivedDataPath build -destination "platform=macOS,arch=$(uname -m)" build -quiet
           mkdir -p pictures
-      - name: What happens to a click
+      - name: Every button
         if: always()
-        timeout-minutes: 6
-        run: build/Build/Products/Debug/DiskRush.app/Contents/MacOS/DiskRush --click-report
-      - name: Without the card's border, and with one that lets clicks through
+        timeout-minutes: 15
+        run: scripts/known-fault.sh ${{ matrix.os }} scripts/flow-test.sh build/Build/Products/Debug/DiskRush.app
+      - name: Pictures of the narrow window
         if: always()
         timeout-minutes: 3
-        run: |
-          build/Build/Products/Debug/DiskRush.app/Contents/MacOS/DiskRush --click-report --no-border
-          build/Build/Products/Debug/DiskRush.app/Contents/MacOS/DiskRush --click-report --border-lets-through
-      - name: Real clicks in the released app
-        if: always()
-        timeout-minutes: 5
-        run: |
-          mkdir disk && curl --fail --location --retry 3 -O https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0.0/DiskRush.dmg
-          hdiutil attach DiskRush.dmg -mountpoint "$PWD/disk" -nobrowse -readonly -quiet
-          cp -R disk/DiskRush.app . && hdiutil detach "$PWD/disk" -quiet
-          open DiskRush.app --args --scan /Applications
-          sleep 30
-          swift scripts/real-clicks.swift DiskRush "$PWD/pictures"
+        run: build/Build/Products/Debug/DiskRush.app/Contents/MacOS/DiskRush --shots "$PWD/pictures" --small
       - uses: actions/upload-artifact@v7
         if: always()
         timeout-minutes: 3

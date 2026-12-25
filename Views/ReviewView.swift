@@ -20,7 +20,7 @@ struct ReviewView: View {
             .padding(26).frame(width: 520)
             .background(Theme.panel, in: .rect(cornerRadius: 24))
             .clipShape(.rect(cornerRadius: 24))
-            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Theme.hairlineStrong))
+            .outline(RoundedRectangle(cornerRadius: 24), Theme.hairlineStrong)
             .shadow(color: .black.opacity(0.5), radius: 40, y: 18)
             .animation(calm ? Motion.reduced : Motion.settle, value: phase)
             .accessibilityAddTraits(.isModal)

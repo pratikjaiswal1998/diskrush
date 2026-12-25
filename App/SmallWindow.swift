@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Every screen in the smallest window, with demo data. The self-test clicks through them and `--shots FOLDER --small` pictures them.
+/// Every screen, with demo data. The self-test clicks through them in a usual and in the smallest window, and `--shots FOLDER --small` pictures them.
 @MainActor
 enum SmallWindow {
     struct Screen {
@@ -14,10 +14,10 @@ enum SmallWindow {
         let show: (AppModel) -> Void
     }
 
-    /// `<app> --small-window-test` opens the app's real window with demo data and presses every button. Prints ok or FAIL lines.
-    static var isAsked: Bool { CommandLine.arguments.contains("--small-window-test") }
+    /// `<app> --button-test` opens the app's real window with demo data and presses every button. Prints ok or FAIL lines.
+    static var isAsked: Bool { CommandLine.arguments.contains("--button-test") }
     private static var failures = 0
-    private static func expect(_ passed: Bool, _ what: String) {
+    static func expect(_ passed: Bool, _ what: String) {
         print(passed ? "ok    \(what)" : "FAIL  \(what)")
         if !passed { failures += 1 }
     }
@@ -32,20 +32,33 @@ enum SmallWindow {
             exit(failures == 0 ? 0 : 1)
         }
     }
-    private static func until(_ seconds: Double, _ done: () -> Bool) async -> Bool {
+    static func until(_ seconds: Double, _ done: () -> Bool) async -> Bool {
         let end = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < end { if done() { return true }; try? await Task.sleep(for: .milliseconds(10)) }
         return done()
     }
 
-    /// On every screen in the smallest window, each button is fully inside, and a press at its middle and near both ends reaches it.
+    /// In a usual and in the smallest window, on every screen, each button is fully inside, and a press at its middle and near both ends reaches it.
     /// The presses end outside the button, so that nothing happens: some would start a scan or open System Settings.
     private static func test(_ model: AppModel) async {
         guard let window = Backdrop.window, let host = window.contentView else { expect(false, "there is a window"); return }
-        // Far outside every screen, because presses only arrive in a window that is open.
-        window.setFrame(CGRect(origin: CGPoint(x: -20_000, y: -20_000), size: WindowSize.smallest), display: true)
-        expect(window.minSize == WindowSize.smallest && window.frame.size == WindowSize.smallest, "the window can be made as small as \(window.minSize)")
-        let inside = CGRect(origin: .zero, size: WindowSize.smallest)
+        // On a test machine in the middle of things, like a person's. Elsewhere far outside every screen, out of the way;
+        // macOS 15 then gives no presses to what is under the title bar.
+        let isTestMachine = PersonTest.isTestMachine
+        if isTestMachine { NSApplication.shared.setActivationPolicy(.regular); NSApplication.shared.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil) }
+        for size in [WindowSize.usual, WindowSize.smallest] {
+            var frame = CGRect(origin: CGPoint(x: -20_000, y: -20_000), size: size)
+            if isTestMachine, let free = NSScreen.screens.first?.visibleFrame { frame = WindowSize.fitted(CGRect(x: free.minX, y: free.maxY - size.height, width: size.width, height: size.height), in: free) }
+            window.setFrame(frame, display: true)
+            print("== \(Int(window.frame.width)) by \(Int(window.frame.height))")
+            if size == WindowSize.smallest { expect(window.minSize == size && window.frame.size == size, "the window can be made as small as \(window.minSize)") }
+            model.closeReview(); model.clearSelection()
+            await test(model, window, host)
+            await PersonTest.run(model, window)
+        }
+    }
+    private static func test(_ model: AppModel, _ window: NSWindow, _ host: NSView) async {
+        let inside = CGRect(origin: .zero, size: window.frame.size), isSmallest = inside.size == WindowSize.smallest
         func send(_ type: NSEvent.EventType, _ p: CGPoint) {
             guard let event = NSEvent.mouseEvent(with: type, location: CGPoint(x: p.x, y: host.bounds.height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
             window.sendEvent(event)
@@ -60,8 +73,13 @@ enum SmallWindow {
         for screen in screens {
             screen.show(model)
             host.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .seconds(0.8)); host.layoutSubtreeIfNeeded()
-            let usable = ButtonNote.all.filter { $0.value.name.isEmpty && $0.value.isEnabled }
-            expect(host.bounds.size == inside.size && usable.count == screen.buttons, "\(screen.name): \(usable.count) of \(screen.buttons) buttons in the smallest window")
+            func usableNow() -> [UUID: ButtonNote.Entry] { ButtonNote.all.filter { $0.value.name.isEmpty && $0.value.isEnabled } }
+            // The screen before may take a moment longer to go on a slow Mac.
+            let started = ContinuousClock.now
+            _ = await until(6) { usableNow().count == screen.buttons }
+            if ContinuousClock.now - started > .milliseconds(100) { print("      \(screen.name) was complete \(ContinuousClock.now - started) later than usual") }
+            let usable = usableNow()
+            expect(host.bounds.size == inside.size && usable.count == screen.buttons, "\(screen.name): \(usable.count) of \(screen.buttons) buttons")
             var unreached: [CGFloat] = []
             for (id, button) in usable {
                 let label = button.wanted.width <= button.frame.width + 0.5 && button.wanted.height <= button.frame.height + 0.5
@@ -77,10 +95,13 @@ enum SmallWindow {
                 }
             }
             // Three presses for each button.
-            expect(unreached.count == screen.below * 3 && Set(unreached).count == screen.below, "\(screen.name): every click reaches its button" + (screen.below > 0 ? ", but \(screen.below) that are further down the list" : ""))
-            let named = ButtonNote.all.values.filter { ["Folders", "Biggest files", "menu", "crumb"].contains($0.name) }
-            expect(named.allSatisfy { inside.contains($0.frame) }, "\(screen.name): \(named.count) tabs, menus and path parts are inside")
+            expect(isSmallest ? unreached.count == screen.below * 3 && Set(unreached).count == screen.below : unreached.count <= screen.below * 3, "\(screen.name): every click reaches its button" + (unreached.isEmpty ? "" : ", but \(Set(unreached).count) that are further down the list"))
+            let named = ButtonNote.all.values.filter { ["Folders", "Biggest files", "menu", "crumb", "chip"].contains($0.name) }
+            expect(named.allSatisfy { inside.contains($0.frame) }, "\(screen.name): \(named.count) tabs, menus, chips and path parts are inside")
             switch screen.name {
+            case "6-biggest-selected":
+                let chips = ButtonNote.all.values.filter { $0.name == "chip" }.map(\.frame), kinds = Set(FileKind.allCases.map(\.legendKind)).count
+                expect(model.chipTotals.count == kinds && chips.count == kinds && chips.allSatisfy { $0.maxX <= inside.maxX - 21.5 && $0.minX >= 280 }, "\(screen.name): \(chips.count) of \(kinds) kinds have a chip in full view")
             case "3-map":
                 let note = ButtonNote.all.values.filter { $0.name.isEmpty }.map(\.frame.minY).max() ?? 0
                 expect(ButtonNote.all.values.filter { $0.name == "row" && $0.frame.maxY < note - 55 }.count >= 3, "three rows stay visible above the note")
@@ -91,6 +112,9 @@ enum SmallWindow {
                 let count = model.selection.count
                 await click("check", 0); expect(model.selection.count == count - 1, "a click unticks a row")
                 await click("check", 0); expect(model.selection.count == count, "and ticks it again")
+                await click("crumb"); expect(model.level?.node.parent == nil, "a click on the path goes to the top")
+                await click("Biggest files"); await click("Folders"); expect(model.tab == .folders, "both tabs work with something selected")
+                model.goBack(); try? await Task.sleep(for: .seconds(0.6))
             case "8-review-many":
                 await click("keep"); expect(model.selection.count == 19, "a click keeps an item")
             default: break

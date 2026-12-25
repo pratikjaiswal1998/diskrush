@@ -113,7 +113,7 @@ jobs:
           open "$APP" & sleep 8
           screencapture -x pictures/9-first-open.png
       - name: Interface self-test
-        timeout-minutes: 8
+        timeout-minutes: 15
         if: always() && inputs.release == ''
         run: scripts/known-fault.sh ${{ matrix.os }} scripts/flow-test.sh debug/*.app
       - name: Pictures with demo data
