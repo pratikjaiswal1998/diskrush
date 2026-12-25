@@ -40,7 +40,9 @@ enum Shots {
         }
         model.open(movies); await settle(0.2); stage.settleNow(); await settle(0.1); next("movies", 0)
         // The folder's label fades in once the motion has ended.
-        for t in (1...steps).map({ step * Double($0) }) + [longest + 0.04, longest + 0.08, longest + 0.12] {
+        var times: [Double] = (1...steps).map { step * Double($0) }
+        times.append(contentsOf: [0.04, 0.08, 0.12].map { longest + $0 })
+        for t in times {
             stage.freezeAt = min(t, longest)
             model.goUp(); await settle(0.08)
             if t > longest { stage.freezeArrival(of: movies, after: t - longest) }
