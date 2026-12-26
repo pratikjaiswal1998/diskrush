@@ -92,9 +92,20 @@ jobs:
           xcodebuild -version; sw_vers; uname -m
           [[ ! -f debug/app.zip ]] || ditto -x -k debug/app.zip debug
           mkdir -p pictures
+      # Apple's Metal has no ready-made shaders for the graphics card of GitHub's virtual Intel Macs, and ends every program
+      # that asks for them: this app on macOS 15, and on macOS 26 the icon service, for which other apps then wait without end.
+      # In this mode Metal writes a line and goes on. https://github.com/actions/runner-images/issues/15251 and 14751
+      - name: Graphics as on a real Mac
+        if: endsWith(matrix.os, '-intel')
+        timeout-minutes: 1
+        run: |
+          echo "MTL_ERROR_MODE=nslog" >> "$GITHUB_ENV" # for what these steps start
+          sudo defaults write /Library/Preferences/.GlobalPreferences METAL_ERROR_MODE -int 5 # for what macOS starts
+          sudo chmod 644 /Library/Preferences/.GlobalPreferences.plist
+          sudo killall iconservicesagent iconservicesd || true
       - name: The download
         timeout-minutes: 10
-        run: scripts/known-fault.sh ${{ matrix.os }} scripts/try-download.sh "$PWD/download" --window
+        run: scripts/try-download.sh "$PWD/download" --window
       - name: Its window
         if: always()
         timeout-minutes: 1
@@ -102,7 +113,7 @@ jobs:
       - name: Interface self-test
         timeout-minutes: 15
         if: always() && inputs.release == ''
-        run: scripts/known-fault.sh ${{ matrix.os }} scripts/flow-test.sh debug/*.app
+        run: scripts/flow-test.sh debug/*.app
       - name: Pictures with demo data
         timeout-minutes: 5
         if: always() && inputs.release == ''

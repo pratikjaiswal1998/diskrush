@@ -52,8 +52,10 @@ intact
 start Firefox
 case $HOW in
   shell)
-    # Without its first-run window, which would keep it from quitting.
-    start "Google Chrome" --args --no-first-run --no-default-browser-check
+    # Without its first-run window, which would keep it from quitting. Where no icon ever comes it hangs instead, and doesn't
+    # quit when asked, so there it stays closed. Firefox is open on every Mac.
+    if [[ -n "${TEST_RUNNER_NO_ICON_SERVICE:-}" ]]; then echo "Google Chrome: left closed, this Mac's icon service doesn't answer"
+    else start "Google Chrome" --args --no-first-run --no-default-browser-check; fi
     sleep 20; picture 0-open
     for NAME in Firefox "Google Chrome"; do
       echo "== $NAME, from the shell"
