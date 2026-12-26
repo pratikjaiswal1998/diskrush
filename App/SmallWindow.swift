@@ -104,9 +104,10 @@ enum SmallWindow {
             case "6-biggest-selected":
                 let chips = ButtonNote.all.values.filter { $0.name == "chip" }.map(\.frame), kinds = Set(FileKind.allCases.map(\.legendKind)).count
                 expect(model.chipTotals.count == kinds && chips.count == kinds && chips.allSatisfy { $0.maxX <= inside.maxX - 21.5 && $0.minX >= 280 }, "\(screen.name): \(chips.count) of \(kinds) kinds have a chip in full view")
-            case "3-map":
-                let note = ButtonNote.all.values.filter { $0.name.isEmpty }.map(\.frame.minY).max() ?? 0
-                expect(ButtonNote.all.values.filter { $0.name == "row" && $0.frame.maxY < note - 55 }.count >= 3, "three rows stay visible above the note")
+            case "3-map", "3-map-asked":
+                let note = ButtonNote.all.values.first { $0.name == "note" }?.frame.minY ?? 0
+                expect(ButtonNote.all.values.filter { $0.name == "row" && $0.frame.maxY <= note }.count >= 3, "\(screen.name): three rows stay visible above the note")
+                guard screen.name == "3-map" else { break }
                 await click("Biggest files"); expect(model.tab == .biggest, "a click changes to the biggest files")
                 await click("chip"); expect(model.kinds.count == 1, "a click filters by kind")
                 await click("chip"); await click("Folders"); expect(model.tab == .folders && model.kinds.isEmpty, "and back")
@@ -141,12 +142,17 @@ enum SmallWindow {
     }
 
     static let screens: [Screen] = [
-        Screen(name: "1-start", buttons: 4) { $0.screen = .start },
-        Screen(name: "2-scanning", buttons: 1) { $0.screen = .scanning; $0.scanned(Demo.progress(Demo.result(), share: 0.55)) },
+        Screen(name: "1-start", buttons: 4) { $0.askedForAccess = false; $0.screen = .start },
+        // After a click on Open Settings, with the longer texts for macOS 27.3
+        Screen(name: "1-start-asked", buttons: 4) { $0.addsAppByHand = true; $0.askedForAccess = true },
+        Screen(name: "2-scanning", buttons: 1) { $0.askedForAccess = false; $0.screen = .scanning; $0.scanned(Demo.progress(Demo.result(), share: 0.55)) },
         // Rescan and Open Settings
-        Screen(name: "3-map", buttons: 2) { $0.finish(Demo.result()) },
+        Screen(name: "3-map", buttons: 2) { $0.askedForAccess = false; $0.finish(Demo.result()) },
+        // Rescan and Relaunch
+        Screen(name: "3-map-asked", buttons: 2) { $0.askedForAccess = true },
         // Back, Rescan, Clear and Review
         Screen(name: "4-folder-selected", buttons: 4) { model in
+            model.askedForAccess = false
             open(["Users", "demo", "Movies"], in: model)
             for item in model.visibleItems.filter(\.isSelectable).prefix(3) { model.toggle(item.id) }
         },

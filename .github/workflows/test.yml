@@ -157,6 +157,15 @@ jobs:
           spctl -a -vv -t exec "$APP" || true
           open "$APP" & sleep 8
           screencapture -x pictures/9-first-open.png
+          # What the app's Open Settings leads to on this macOS. The same links as in AppModel.openAccessSettings.
+          killall CoreServicesUIAgent || true
+          LINK='x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles'
+          if [[ "$(printf '27.3\n%s\n' "$(sw_vers -productVersion)" | sort -V | head -1)" == 27.3 ]]; then
+            LINK='x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension'
+          fi
+          echo "$LINK"
+          open "$LINK" || true
+          sleep 8; screencapture -x pictures/9-settings.png || true
       - uses: actions/upload-artifact@v7
         timeout-minutes: 3
         if: always()

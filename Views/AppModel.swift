@@ -58,6 +58,8 @@ final class AppModel {
     var purgeable: Int64 = 0
     var hasFullAccess = Waiting.atMost(0.5, for: { FullDiskAccess.isGranted }) ?? false
     var askedForAccess = false
+    /// From macOS 27.3 on, people add the app to the Full Disk Access list themselves, and no link leads to that list.
+    var addsAppByHand: Bool = { if #available(macOS 27.3, *) { true } else { false } }()
 
     var progress = ScanProgress()
     private(set) var result: ScanResult?
@@ -121,7 +123,8 @@ final class AppModel {
 
     func openAccessSettings() {
         askedForAccess = true
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+        NSWorkspace.shared.open(URL(string: addsAppByHand ? "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+                                    : "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
     }
     func appBecameActive() {
         guard !isDemo else { return }

@@ -59,11 +59,12 @@ struct SidePanel: View {
 
     private var accessNote: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(AppInfo.name) can’t open every folder yet. Turn on Full Disk Access to look inside.").font(.system(size: 12)).foregroundStyle(Theme.sand).fixedSize(horizontal: false, vertical: true)
+            Text(model.askedForAccess && model.addsAppByHand ? "In Full Disk Access, click + and add \(AppInfo.name). Choose Bypass System Protections. Then open \(AppInfo.name) again."
+                 : "\(AppInfo.name) can’t open every folder yet. Turn on Full Disk Access to look inside.").font(.system(size: 12)).foregroundStyle(Theme.sand).fixedSize(horizontal: false, vertical: true)
             if model.askedForAccess { Button("Relaunch \(AppInfo.name)") { model.relaunch() }.buttonStyle(QuietButton(filled: true)) }
             else { Button("Open Settings") { model.openAccessSettings() }.buttonStyle(QuietButton(filled: true)) }
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Theme.raised, in: .rect(cornerRadius: 14)).padding(.bottom, 14)
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Theme.raised, in: .rect(cornerRadius: 14)).noted("note").padding(.bottom, 14)
     }
 
     private var list: some View {

@@ -120,9 +120,11 @@ struct AccessCard: View {
         HStack(spacing: 16) {
             Image(systemName: "lock.fill").font(.system(size: 18)).foregroundStyle(Theme.sand)
             VStack(alignment: .leading, spacing: 3) {
-                Text(model.askedForAccess ? "Did you turn on Full Disk Access?" : "Some folders can’t be counted yet").font(.system(size: 13.5, weight: .semibold))
-                Text(model.askedForAccess ? "\(AppInfo.name) has to open again before it can use it."
-                     : "Turn on Full Disk Access for \(AppInfo.name) to include Mail, Photos and app data. \(AppInfo.name) only reads sizes.")
+                Text(!model.askedForAccess ? "Some folders can’t be counted yet"
+                     : model.addsAppByHand ? "In System Settings, open Full Disk Access" : "Did you turn on Full Disk Access?").font(.system(size: 13.5, weight: .semibold))
+                Text(!model.askedForAccess ? "Turn on Full Disk Access for \(AppInfo.name) to include Mail, Photos and app data. \(AppInfo.name) only reads sizes."
+                     : model.addsAppByHand ? "Click + and add \(AppInfo.name). Choose Bypass System Protections, click OK for each item and confirm. Then open \(AppInfo.name) again."
+                     : "\(AppInfo.name) has to open again before it can use it.")
                     .font(.system(size: 12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
