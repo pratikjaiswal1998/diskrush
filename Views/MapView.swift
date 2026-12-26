@@ -50,7 +50,7 @@ struct SidePanel: View {
     private var search: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
-            TextField("Search names", text: $model.search).textFieldStyle(.plain)
+            TextField("Search names", text: $model.search, prompt: Text("Search names").foregroundStyle(Theme.muted)).textFieldStyle(.plain)
         }
         .font(.system(size: 13)).padding(.horizontal, 11).frame(height: 32)
         .background(Theme.raised, in: .rect(cornerRadius: 9))

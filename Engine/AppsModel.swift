@@ -405,7 +405,9 @@ final class AppsModel {
         Task {
             if await Waiting.elsewhere(isStillGone) {
                 // Finder leaves its helpers running.
+                if RunningApps.isOpen(app) { phase = .quitting }
                 guard await RunningApps.quit(app) else { problem = RunningApps.stillOpen(app); phase = .ready; return }
+                phase = .moving
             }
             let uninstaller = Uninstaller(trash: TrashService(rules: rules))
             guard let result = await Waiting.elsewhere({ isStillGone() ? uninstaller.moveFiles(ticked) : nil }) else { phase = .ready; checkPlace(app); return }

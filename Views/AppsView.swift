@@ -48,7 +48,8 @@ private struct AppsPanel: View {
     private var search: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
-            TextField("Search apps", text: $apps.search).textFieldStyle(.plain)
+            // With a colour of its own: from macOS 26 on, the usual one is as bright as typed text.
+            TextField("Search apps", text: $apps.search, prompt: Text("Search apps").foregroundStyle(Theme.muted)).textFieldStyle(.plain)
         }
         .font(.system(size: 13)).padding(.horizontal, 11).frame(height: 32)
         .background(Theme.raised, in: .rect(cornerRadius: 9))
@@ -170,7 +171,7 @@ private struct AppsSide: View {
             switch apps.phase {
             case .looking, .ready:
                 AppsDetail(model: model, apps: apps, app: app).frame(maxWidth: 680).id(app.id).transition(.opacity)
-            case .quitting: busy("Waiting for \(app.name) to quit…")
+            case .quitting: busy("Waiting for \(app.name) to quit…", "It may be asking you to save your work.")
             case .moving: busy("Moving to the Trash…")
             case .puttingBack: busy("Putting back…")
             case .done:
@@ -189,10 +190,13 @@ private struct AppsSide: View {
         }
     }
 
-    private func busy(_ what: String) -> some View {
-        HStack(spacing: 12) {
-            ProgressView().controlSize(.small)
-            Text(what).font(.system(size: 15, weight: .semibold))
+    private func busy(_ what: String, _ hint: String? = nil) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                ProgressView().controlSize(.small)
+                Text(what).font(.system(size: 15, weight: .semibold))
+            }
+            if let hint { Text(hint).font(.system(size: 13)).foregroundStyle(Theme.muted) }
         }
         .transition(.opacity)
     }

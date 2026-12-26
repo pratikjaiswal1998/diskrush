@@ -29,6 +29,7 @@ Notable changes to DiskRush. The format follows
 - DiskRush could quit by itself while something was animating.
 - The list missed slow clicks, and the first click while another app was in
   front.
+- On macOS 26 and later the hint in the search field looked like typed text.
 
 ## [1.0.0] - 2026-12-25
 

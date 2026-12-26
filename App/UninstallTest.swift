@@ -84,6 +84,7 @@ enum UninstallTest {
             for file in files { expect(isThere(file.path), "still there: \(file.path)") }
         }
 
+        let start = Date.now
         apps.uninstall()
         if app.needsAdministrator {
             print("RESULT left to an administrator")
@@ -91,7 +92,9 @@ enum UninstallTest {
             nothingMoved()
             return
         }
+        if apps.phase == .quitting { await save("2-quitting") }
         expect(await SmallWindow.until(60) { !apps.isBusy }, "the move ends")
+        print("it took \(Int(Date.now.timeIntervalSince(start).rounded())) seconds")
         await save("2-after")
         guard let done = apps.done else {
             print("RESULT not moved: refused \(apps.refused), gone \(apps.isGone), problem \(apps.problem ?? "none")")

@@ -78,9 +78,10 @@ struct Uninstaller: Sendable {
 
     static func isOpen(_ app: InstalledApp) -> Bool { !instances(of: app).isEmpty }
 
-    /// True once every instance has quit, false if any is still open after `seconds`. Its helpers are asked after that, and
-    /// get a moment: some have no way to answer.
-    static func quit(_ app: InstalledApp, waiting seconds: Double = 10) async -> Bool {
+    /// True once every instance has quit, false if any is still open after `seconds`. That is time to answer when it asks about
+    /// unsaved work, and for one that first finishes its own update. Its helpers are asked after that, and get a moment: some
+    /// have no way to answer.
+    static func quit(_ app: InstalledApp, waiting seconds: Double = 30) async -> Bool {
         guard await end({ instances(of: app) }, seconds) else { return false }
         _ = await end({ helpers(of: app) }, 2)
         return true
