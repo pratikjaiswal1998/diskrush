@@ -14,6 +14,8 @@ enum Check {
         var files = 0
         var folders = 0
         var notReadable = 0
+        /// Whether the app thinks that it has Full Disk Access. macOS counts it as given to the program that started this one.
+        var fullDiskAccess = FullDiskAccess.isGranted
         var seconds = 0.0
         var kinds: [String: Int64] = [:]
     }
@@ -31,7 +33,7 @@ enum Check {
             guard at + 1 < arguments.count else { throw ScanError.notReadable(EINVAL) }
             var options = ScanOptions()
             options.topFinds = 0
-            if !FullDiskAccess.isGranted { options.skip = .guarded(home: NSHomeDirectory()) }
+            if !report.fullDiskAccess { options.skip = .guarded(home: NSHomeDirectory()) }
             let result = try DiskScanner(options: options).scan(DiskScanner.chosenFolder(arguments[at + 1]))
             report.bytesOnDisk = result.root.allocated
             report.files = result.progress.files

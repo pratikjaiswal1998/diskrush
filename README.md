@@ -36,6 +36,18 @@ own files are locked, and riskier items come with a warning.
 
 ![The review card: three items, 77.6 GB, ready to move to the Trash](assets/review.webp)
 
+### Uninstall apps, leftovers too
+
+Open **Apps** to see every installed app with its size and when you last used
+it. Pick one and DiskRush lists the settings, caches and other files it left in
+your Library folders, ticking only those that surely belong to it. One click
+moves the app and those files to the Trash together, and **Put back** brings
+everything back. An open app is asked to quit first, never forced.
+
+macOS lets only an administrator remove some apps, such as those from the App
+Store. You move those to the Trash in Finder, and DiskRush then offers the
+files they left.
+
 ### Sizes you can trust
 
 Sizes are the space things really take on your Mac. A file with several names
@@ -81,7 +93,7 @@ most Macs from 2018 on. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 | Return | Open a folder, or select a file |
 | Space | Quick Look |
 | ⌘A | Select everything that can go to the Trash |
-| ⌘⌫ | Review the selection |
+| ⌘⌫ | Review the selection, or uninstall the chosen app |
 
 ## Privacy
 

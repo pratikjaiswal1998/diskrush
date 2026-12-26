@@ -26,7 +26,7 @@ struct StageContent {
 
 @MainActor @Observable
 final class AppModel {
-    enum Screen { case start, scanning, map }
+    enum Screen { case start, scanning, map, apps }
     enum Tab { case folders, biggest }
     enum HoverSource { case stage, list }
     enum ReviewPhase {
@@ -48,6 +48,8 @@ final class AppModel {
     let rules: ProtectionRules
     /// Demo data has no files behind it, so nothing may touch the disk.
     let isDemo: Bool
+    /// The Apps section.
+    let apps: AppsModel
     /// Pictures of real files are only read when a person is looking.
     var showsThumbnails = true
 
@@ -100,7 +102,14 @@ final class AppModel {
     init(home: String = NSHomeDirectory(), isDemo: Bool = false) {
         self.home = home
         self.isDemo = isDemo
-        rules = ProtectionRules(home: home, ownBundle: isDemo ? "/Applications/\(AppInfo.name).app" : Bundle.main.bundlePath)
+        let rules = ProtectionRules(home: home, ownBundle: isDemo ? "/Applications/\(AppInfo.name).app" : Bundle.main.bundlePath)
+        self.rules = rules
+        #if DEBUG
+        let demo = isDemo ? Demo.apps(home: home) : nil
+        #else
+        let demo: AppsDemo? = isDemo ? AppsDemo() : nil
+        #endif
+        apps = AppsModel(home: home, folders: AppCatalog.folders(home: home), rules: rules, demo: demo)
         if !isDemo { refreshUsage() }
     }
 
@@ -130,6 +139,7 @@ final class AppModel {
         guard !isDemo else { return }
         Task { hasFullAccess = await Waiting.elsewhere { FullDiskAccess.isGranted } }
         if screen == .start { refreshUsage() }
+        if screen == .apps { apps.appBecameActive() }
     }
     func relaunch() {
         let configuration = NSWorkspace.OpenConfiguration()
@@ -150,6 +160,9 @@ final class AppModel {
 
     /// Nil scans the whole disk.
     func scan(_ folder: String?, endsOnBiggest: Bool = false) {
+        // Files may be on their way to the Trash in the Apps section.
+        guard !apps.isBusy else { return }
+        apps.close()
         // "/" is made of two volumes, which only the whole-disk scan adds up properly.
         let folder = folder == "/" ? nil : folder
         cancelScan()
@@ -215,6 +228,7 @@ final class AppModel {
 
     func finish(_ result: ScanResult) {
         self.result = result
+        apps.changedDisk = false
         lastScan = nowScanning
         if let usage = result.usage { self.usage = usage } else if !isDemo { refreshUsage() }
         progress = result.progress
@@ -410,6 +424,7 @@ final class AppModel {
     }
 
     func choose(_ tab: Tab) {
+        if screen == .apps { leaveApps(to: tab); return }
         guard tab != self.tab else { return }
         self.tab = tab
         highlightedKind = nil
@@ -720,6 +735,30 @@ final class AppModel {
         return list
     }
 
+    // MARK: Apps
+
+    /// Not while scanning, nor while the review card is open.
+    var canOpenApps: Bool { screen != .scanning && screen != .apps && review == nil }
+
+    func openApps() {
+        guard canOpenApps else { return }
+        previewURL = nil; hovered = nil; hoverCircle = nil
+        screen = .apps
+        apps.open()
+    }
+
+    /// To the map when there is one, otherwise to the start. A map from before something moved is scanned again.
+    func leaveApps(to tab: Tab? = nil) {
+        guard screen == .apps, !apps.isBusy else { return }
+        apps.close()
+        guard result != nil else { screen = .start; if !isDemo { refreshUsage() }; return }
+        let next = tab ?? self.tab
+        screen = .map
+        // Until a scan has finished: after a cancelled one the map is still the old one.
+        if apps.changedDisk, !isDemo { self.tab = next; rescanEverything() }
+        else if next != self.tab { self.tab = next; highlightedKind = nil; reload() }
+    }
+
     // MARK: Keys. Returns true when the key was used.
 
     func handle(_ event: NSEvent) -> Bool {
@@ -736,6 +775,22 @@ final class AppModel {
             return true
         }
         if screen == .scanning, event.keyCode == 53 { cancelScan(); return true }
+        if screen == .apps {
+            if command {
+                guard event.keyCode == 51 else { return false }
+                apps.primary()
+                return true
+            }
+            switch event.keyCode {
+            case 53:
+                if apps.phase == .done { apps.choose(nil) } else { leaveApps() }
+                return true
+            case 36, 76: guard apps.phase == .done else { return false }; apps.choose(nil); return true
+            case 126: apps.moveChoice(-1); return true
+            case 125: apps.moveChoice(1); return true
+            default: return false
+            }
+        }
         guard screen == .map else { return false }
         switch (event.keyCode, command) {
         // Without an item to act on, these belong to whatever button has the focus.

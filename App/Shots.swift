@@ -134,6 +134,16 @@ enum Shots {
             pretend.append(AppModel.Finished(item: last.item, outcome: .failure(.notAllowed)))
             model.showDone(pretend); await settle(0.6); await icons(); save("9-done-partly")
         }
+        model.closeReview(); model.openApps()
+        _ = await SmallWindow.until(15) { !model.apps.isLoading }
+        await settle(1.2); await icons(); save("10-apps")
+        if let app = model.apps.shown.first(where: { $0.name == "Sketchpad" }) ?? model.apps.shown.first {
+            model.apps.choose(app)
+            _ = await SmallWindow.until(15) { model.apps.phase == .ready }
+            await settle(0.8); await icons(); save("11-app")
+            // Pretend: nothing is moved for a picture.
+            model.apps.pretendDone(); await settle(0.8); await icons(); save("12-app-done")
+        }
     }
 }
 #endif

@@ -16,6 +16,7 @@ struct RootView: View {
                 case .start: StartView(model: model)
                 case .scanning: ScanView(model: model)
                 case .map: MapView(model: model)
+                case .apps: AppsView(model: model)
                 }
             }
             .transition(.opacity)
@@ -38,7 +39,7 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .quickLookPreview($model.previewURL)
         .dropDestination(for: URL.self) { urls, _ in
-            guard model.review == nil, let folder = urls.first(where: { $0.hasDirectoryPath }) else { return false }
+            guard model.review == nil, !model.apps.isBusy, let folder = urls.first(where: { $0.hasDirectoryPath }) else { return false }
             model.scan(folder.path(percentEncoded: false).trimmedSlash)
             return true
         } isTargeted: { isDropping = $0 }
@@ -46,7 +47,7 @@ struct RootView: View {
 
     private var background: some View {
         GeometryReader { space in
-            RadialGradient(colors: [Theme.stage, Theme.base], center: UnitPoint(x: model.screen == .map ? 0.63 : 0.5, y: 0.35), startRadius: 0, endRadius: max(620, space.size.height * 0.72))
+            RadialGradient(colors: [Theme.stage, Theme.base], center: UnitPoint(x: model.screen == .map || model.screen == .apps ? 0.63 : 0.5, y: 0.35), startRadius: 0, endRadius: max(620, space.size.height * 0.72))
         }
         .background(Theme.base)
     }
@@ -66,10 +67,26 @@ struct MessageBar: View {
             Button("OK", action: close).buttonStyle(QuietButton())
         }
         .padding(.leading, 16).padding(.trailing, 4).frame(height: 44)
-        .background(Theme.raised, in: .capsule)
-        .outline(Capsule(), Theme.hairlineStrong)
+        .background(Theme.raised, in: .capsule(style: .circular))
+        .outline(Capsule(style: .circular), Theme.hairlineStrong)
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .padding(.top, 58)
+    }
+}
+
+/// Asks for Full Disk Access where something is missing without it, and after Open Settings says what to do there.
+struct AccessNote: View {
+    let model: AppModel
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(model.askedForAccess && model.addsAppByHand ? "In Full Disk Access, click + and add \(AppInfo.name). Choose Bypass System Protections. Then open \(AppInfo.name) again." : text)
+                .font(.system(size: 12)).foregroundStyle(Theme.sand).fixedSize(horizontal: false, vertical: true)
+            if model.askedForAccess { Button("Relaunch \(AppInfo.name)") { model.relaunch() }.buttonStyle(QuietButton(filled: true)) }
+            else { Button("Open Settings") { model.openAccessSettings() }.buttonStyle(QuietButton(filled: true)) }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Theme.raised, in: .rect(cornerRadius: 14))
     }
 }
 
@@ -98,6 +115,7 @@ struct StartView: View {
             HStack(spacing: 6) {
                 Button("Scan home folder") { model.scan(model.home) }
                 Button("Choose a folder…", action: choose)
+                Button("Uninstall apps") { model.openApps() }
             }
             .buttonStyle(QuietButton()).padding(.top, 10)
             if !model.hasFullAccess { AccessCard(model: model).padding(.top, 26 - 6 * small).padding(.horizontal, 24) }
@@ -214,8 +232,8 @@ struct ScanView: View {
                     .font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle).frame(width: 520)
                 HStack(spacing: 14) {
                     if let fraction = model.progress.fraction {
-                        Capsule().fill(Theme.sand.opacity(0.14)).frame(width: 360, height: 4)
-                            .overlay(alignment: .leading) { Capsule().fill(Theme.sand).frame(width: max(4, 360 * fraction), height: 4) }
+                        Capsule(style: .circular).fill(Theme.sand.opacity(0.14)).frame(width: 360, height: 4)
+                            .overlay(alignment: .leading) { Capsule(style: .circular).fill(Theme.sand).frame(width: max(4, 360 * fraction), height: 4) }
                             .accessibilityElement().accessibilityLabel("Progress").accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
                     }
                     Button("Cancel") { model.cancelScan() }.buttonStyle(QuietButton(filled: true))

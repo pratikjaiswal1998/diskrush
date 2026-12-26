@@ -94,10 +94,9 @@ private struct ConfirmCard: View {
     private func isFolder(_ item: Selected) -> Bool { if case .node(let node) = item.source { node.isDirectory && !node.isPackage } else { false } }
 }
 
-private struct DoneCard: View {
-    let model: AppModel
-    let finished: [AppModel.Finished]
-    @Environment(\.accessibilityReduceMotion) private var calm
+/// The blue circle whose check draws itself, with one small pulse. Also ends an uninstall.
+struct DrawnCheck: View {
+    var animated = true
     @State private var drawn = 0.0
     @State private var pulse = false
 
@@ -112,15 +111,31 @@ private struct DoneCard: View {
     }
 
     var body: some View {
+        ZStack {
+            Circle().fill(Theme.accent).frame(width: 68, height: 68).scaleEffect(pulse ? 1.07 : 1)
+            Check().trim(from: 0, to: drawn).stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)).frame(width: 68, height: 68)
+        }
+        .accessibilityHidden(true)
+        .onAppear {
+            guard animated else { drawn = 1; return }
+            withAnimation(.easeOut(duration: 0.3).delay(0.08)) { drawn = 1 }
+            withAnimation(.easeOut(duration: 0.12).delay(0.36)) { pulse = true }
+            withAnimation(.easeOut(duration: 0.18).delay(0.48)) { pulse = false }
+        }
+    }
+}
+
+private struct DoneCard: View {
+    let model: AppModel
+    let finished: [AppModel.Finished]
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    var body: some View {
         let moved = finished.filter { $0.trashed != nil }, failed = finished.filter { $0.trashed == nil }
         let size = moved.reduce(Int64(0)) { $0 + $1.item.size }
         VStack(spacing: 0) {
             if !moved.isEmpty {
-                ZStack {
-                    Circle().fill(Theme.accent).frame(width: 68, height: 68).scaleEffect(pulse ? 1.07 : 1)
-                    Check().trim(from: 0, to: drawn).stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)).frame(width: 68, height: 68)
-                }
-                .accessibilityHidden(true).padding(.top, 6)
+                DrawnCheck(animated: !calm && model.showsThumbnails).padding(.top, 6)
                 Text("\(size.bytes) is in the Trash").font(.system(size: 26, weight: .bold)).tracking(-0.6).padding(.top, 16)
                 Text("The space comes back when you empty the Trash.").font(.system(size: 13)).foregroundStyle(Theme.muted).padding(.top, 5)
             } else {
@@ -137,12 +152,6 @@ private struct DoneCard: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .onAppear {
-            guard !calm, model.showsThumbnails else { drawn = 1; return }
-            withAnimation(.easeOut(duration: 0.3).delay(0.08)) { drawn = 1 }
-            withAnimation(.easeOut(duration: 0.12).delay(0.36)) { pulse = true }
-            withAnimation(.easeOut(duration: 0.18).delay(0.48)) { pulse = false }
-        }
     }
 
     private func failures(_ failed: [AppModel.Finished]) -> some View {

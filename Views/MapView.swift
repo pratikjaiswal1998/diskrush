@@ -58,13 +58,7 @@ struct SidePanel: View {
     }
 
     private var accessNote: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(model.askedForAccess && model.addsAppByHand ? "In Full Disk Access, click + and add \(AppInfo.name). Choose Bypass System Protections. Then open \(AppInfo.name) again."
-                 : "\(AppInfo.name) can’t open every folder yet. Turn on Full Disk Access to look inside.").font(.system(size: 12)).foregroundStyle(Theme.sand).fixedSize(horizontal: false, vertical: true)
-            if model.askedForAccess { Button("Relaunch \(AppInfo.name)") { model.relaunch() }.buttonStyle(QuietButton(filled: true)) }
-            else { Button("Open Settings") { model.openAccessSettings() }.buttonStyle(QuietButton(filled: true)) }
-        }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Theme.raised, in: .rect(cornerRadius: 14)).noted("note").padding(.bottom, 14)
+        AccessNote(model: model, text: "\(AppInfo.name) can’t open every folder yet. Turn on Full Disk Access to look inside.").noted("note").padding(.bottom, 14)
     }
 
     private var list: some View {
@@ -112,7 +106,7 @@ struct StorageBar: View {
                     }
                 }
             }
-            .frame(height: 10).clipShape(.capsule)
+            .frame(height: 10).clipShape(.capsule(style: .circular))
             // The legend. Pointing at a part swaps it for that part's amount.
             let named = parts.first { $0.name == hovered }
             HStack(spacing: 11) {
@@ -215,7 +209,7 @@ struct ItemRow: View {
             HStack(spacing: 0) {
                 ForEach(kinds, id: \.0) { kind, size in kind.color.frame(width: width * Double(size) / Double(max(item.size, 1))) }
             }
-            .clipShape(.capsule)
+            .clipShape(.capsule(style: .circular))
         }
         .frame(height: 2).padding(.bottom, 2)
     }
@@ -321,18 +315,20 @@ struct TabSwitch: View {
     @Namespace private var space
     var body: some View {
         HStack(spacing: 0) {
-            part("Folders", .folders)
-            part("Biggest files", .biggest)
+            part("Folders", on: !inApps && model.tab == .folders) { model.choose(.folders) }
+            part("Biggest files", on: !inApps && model.tab == .biggest) { model.choose(.biggest) }
+            part("Apps", on: inApps) { model.openApps() }
         }
-        .padding(3).background(Theme.raised, in: .capsule).outline(Capsule(), Theme.hairline)
+        .padding(3).background(Theme.raised, in: .capsule(style: .circular)).outline(Capsule(style: .circular), Theme.hairline)
         .animation(Motion.settle, value: model.tab)
+        .animation(Motion.settle, value: inApps)
     }
-    private func part(_ title: String, _ tab: AppModel.Tab) -> some View {
-        let on = model.tab == tab
-        return Button { model.choose(tab) } label: {
+    private var inApps: Bool { model.screen == .apps }
+    private func part(_ title: String, on: Bool, _ action: @escaping @MainActor () -> Void) -> some View {
+        Button(action: action) {
             Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(on ? Theme.base : Theme.sand)
                 .padding(.horizontal, 13).frame(height: 26)
-                .background { if on { Capsule().fill(Theme.sand).matchedGeometryEffect(id: "on", in: space) } }
+                .background { if on { Capsule(style: .circular).fill(Theme.sand).matchedGeometryEffect(id: "on", in: space) } }
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).noted(title)
@@ -364,7 +360,7 @@ struct FilterRow: View {
                     }
                     .font(.system(size: 11.5)).foregroundStyle(on ? Theme.base : Theme.text).lineLimit(1).fixedSize()
                     .padding(.horizontal, 9).frame(height: 28)
-                    .background(on ? Theme.sand : Theme.raised, in: .capsule).outline(Capsule(), Theme.hairline).contentShape(.capsule)
+                    .background(on ? Theme.sand : Theme.raised, in: .capsule(style: .circular)).outline(Capsule(style: .circular), Theme.hairline).contentShape(.capsule)
                 }
                 .buttonStyle(.plain).help(short ? "\(entry.kind.title), \(entry.size.bytes)" : "")
                 .accessibilityLabel("\(entry.kind.title), \(entry.size.bytes)").accessibilityAddTraits(on ? .isSelected : []).noted("chip")
@@ -394,7 +390,7 @@ struct FilterMenus: View {
         Menu(content: content) {
             HStack(spacing: 5) { Text(title); Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)) }
                 .font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.text).fixedSize()
-                .padding(.horizontal, 11).frame(height: 28).background(Theme.raised, in: .capsule).outline(Capsule(), Theme.hairline)
+                .padding(.horizontal, 11).frame(height: 28).background(Theme.raised, in: .capsule(style: .circular)).outline(Capsule(style: .circular), Theme.hairline)
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().noted("menu")
     }
@@ -430,7 +426,7 @@ struct Basket: View {
                     Button("Review") { model.openReview() }.buttonStyle(AccentButton(height: 42))
                 }
                 .padding(.trailing, 5).frame(height: 52)
-                .background(Theme.raised, in: .capsule).outline(Capsule(), Theme.hairlineStrong)
+                .background(Theme.raised, in: .capsule(style: .circular)).outline(Capsule(style: .circular), Theme.hairlineStrong)
                 .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
                 .transition(calm ? .opacity : .move(edge: .bottom))
             }

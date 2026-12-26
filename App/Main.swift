@@ -8,7 +8,7 @@ enum Main {
         if EngineReport.runIfAsked() { return }
         #endif
         #if DEBUG
-        if Shots.runIfAsked() || FlowTest.runIfAsked() { return }
+        if Shots.runIfAsked() || FlowTest.runIfAsked() || UninstallTest.runIfAsked() { return }
         #endif
         MainApp.main()
     }
@@ -24,8 +24,9 @@ struct MainApp: App {
             .defaultSize(width: WindowSize.usual.width, height: WindowSize.usual.height)
             .commands {
                 CommandGroup(replacing: .newItem) {
-                    Button("Scan Macintosh HD") { model.scan(nil) }.disabled(model.screen == .scanning || model.review != nil)
+                    Button("Scan Macintosh HD") { model.scan(nil) }.disabled(model.screen == .scanning || model.review != nil || model.apps.isBusy)
                     Button("Rescan") { model.rescan() }.keyboardShortcut("r").disabled(model.screen != .map || model.review != nil)
+                    Button("Uninstall Apps") { model.openApps() }.disabled(!model.canOpenApps)
                 }
                 CommandMenu("Go") {
                     Button("Back") { model.goBack() }.keyboardShortcut("[").disabled(!model.canGoBack || !canMove)

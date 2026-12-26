@@ -54,10 +54,10 @@ enum PersonTest {
             ButtonNote.all.values.filter { $0.name == name && $0.isEnabled }.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
                 .sorted { ($0.y.rounded(), $0.x) < ($1.y.rounded(), $1.x) }
         }
-        func click(_ name: String, last: Bool = false, times: Int = 1) async {
+        func click(_ name: String, last: Bool = false, times: Int = 1, holding: Int = 70) async {
             let all = places(name)
             guard let p = last ? all.last : all.first else { expect(false, "there is a \(name)"); return }
-            await click(p, times: times)
+            await click(p, times: times, holding: holding)
         }
         func show(_ name: String) async { SmallWindow.screens.first { $0.name == name }?.show(model); await pause(900) }
 
@@ -65,7 +65,7 @@ enum PersonTest {
         // Each button of the start screen gets the press. It is let go elsewhere, or it would scan or open System Settings.
         model.closeReview(); model.clearSelection(); await show("1-start")
         let start = ButtonNote.all.filter { $0.value.name.isEmpty && $0.value.isEnabled }.sorted { ($0.value.frame.midY.rounded(), $0.value.frame.midX) < ($1.value.frame.midY.rounded(), $1.value.frame.midX) }
-        for (index, what) in ["Scan Macintosh HD", "Scan home folder", "Choose a folder", "Open Settings"].enumerated() {
+        for (index, what) in ["Scan Macintosh HD", "Scan home folder", "Choose a folder", "Uninstall apps", "Open Settings"].enumerated() {
             guard index < start.count else { expect(false, "there is \(what)"); continue }
             let (id, button) = start[index], p = CGPoint(x: button.frame.midX, y: button.frame.midY), away = CGPoint(x: 5, y: height - 5)
             await rest(p)
@@ -143,6 +143,23 @@ enum PersonTest {
         await click(CGPoint(x: 40, y: height - 40), holding: 1000); let left = await until { model.review == nil }
         expect(left && !model.selection.isEmpty, "a slow click beside the card closes it and keeps the selection")
         model.closeReview(); model.clearSelection()
+
+        // The Apps section: both kinds of rows, pressed shortly and slowly. The first app isn't the one that was chosen before.
+        await click("Apps"); let apps = await until { model.screen == .apps }; await pause(700)
+        expect(apps, "a click on Apps opens that section")
+        for hold in [70, 1000] {
+            model.apps.choose(nil); await pause(500)
+            await click("app", holding: hold); let chosen = await until { model.apps.chosen != nil && model.apps.chosen == model.apps.shown.first }
+            expect(chosen, "a click on an app chooses it, pressed for \(hold) ms")
+        }
+        model.apps.choose(model.apps.shown.first { $0.name == "Sketchpad" }); _ = await until { model.apps.phase == .ready }; await pause(700)
+        for hold in [70, 1000] {
+            let before = model.apps.files.filter(\.ticked).count
+            await click("related", holding: hold); let ticks = await until { model.apps.files.filter(\.ticked).count != before }
+            expect(ticks, "a click on a related file changes its tick, pressed for \(hold) ms"); await pause(300)
+        }
+        await click("Folders"); let leaves = await until { model.screen == .map && model.tab == .folders }; await pause(700)
+        expect(leaves, "a click on Folders leaves the section")
         // Out of the way of what comes next.
         await rest(CGPoint(x: home.width + 30, y: height - 5))
         if window.frame != home { window.setFrame(home, display: true) }

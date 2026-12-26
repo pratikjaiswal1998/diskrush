@@ -118,6 +118,13 @@ enum SmallWindow {
                 await click("crumb"); expect(model.level?.node.parent == nil, "a click on the path goes to the top")
                 await click("Biggest files"); await click("Folders"); expect(model.tab == .folders, "both tabs work with something selected")
                 model.goBack(); try? await Task.sleep(for: .seconds(0.6))
+            case "6b-app":
+                // The first box is the one for all of them. The next is the first file's, which the smallest window shows too.
+                let count = model.apps.files.filter(\.ticked).count
+                await click("tick", 1); expect(model.apps.files.filter(\.ticked).count == count + 1, "a click ticks a related file")
+                await click("tick", 1); expect(model.apps.files.filter(\.ticked).count == count, "and unticks it again")
+                await click("tick", 0); expect(model.apps.ticks == .off, "a click on the box above takes every tick away")
+                await click("tick", 0); expect(model.apps.files.filter(\.ticked).count == count, "and brings them back")
             case "8-review-many":
                 await click("keep"); expect(model.selection.count == 19, "a click keeps an item")
             default: break
@@ -142,9 +149,10 @@ enum SmallWindow {
     }
 
     static let screens: [Screen] = [
-        Screen(name: "1-start", buttons: 4) { $0.askedForAccess = false; $0.screen = .start },
+        // The three scans, Uninstall apps and Open Settings
+        Screen(name: "1-start", buttons: 5) { $0.askedForAccess = false; $0.screen = .start },
         // After a click on Open Settings, with the longer texts for macOS 27.3
-        Screen(name: "1-start-asked", buttons: 4) { $0.addsAppByHand = true; $0.askedForAccess = true },
+        Screen(name: "1-start-asked", buttons: 5) { $0.addsAppByHand = true; $0.askedForAccess = true },
         Screen(name: "2-scanning", buttons: 1) { $0.askedForAccess = false; $0.screen = .scanning; $0.scanned(Demo.progress(Demo.result(), share: 0.55)) },
         // Rescan and Open Settings
         Screen(name: "3-map", buttons: 2) { $0.askedForAccess = false; $0.finish(Demo.result()) },
@@ -158,7 +166,17 @@ enum SmallWindow {
         },
         Screen(name: "5-deep-folder", buttons: 4) { open(["Coast Trip"], in: $0) },
         Screen(name: "6-biggest-selected", buttons: 3) { $0.choose(.biggest); $0.age = .halfYear },
-        Screen(name: "7-review", buttons: 2) { $0.openReview() },
+        // Only tabs, the sort menu and rows until an app is chosen
+        Screen(name: "6a-apps", buttons: 0) { $0.openApps() },
+        // Uninstall and Open Settings
+        Screen(name: "6b-app", buttons: 2) { model in
+            if let app = model.apps.shown.first(where: { $0.name == "Sketchpad" }) { model.apps.choose(app) }
+        },
+        // Uninstall and Relaunch
+        Screen(name: "6b-app-asked", buttons: 2) { $0.askedForAccess = true },
+        // Done, Put back, Open Trash, and Show in Finder for the helper that needs an administrator
+        Screen(name: "6c-app-done", buttons: 4) { $0.askedForAccess = false; $0.apps.pretendDone() },
+        Screen(name: "7-review", buttons: 2) { $0.leaveApps(to: .biggest); $0.openReview() },
         Screen(name: "8-review-many", buttons: 2) { model in
             model.closeReview(); model.age = .any; model.clearSelection()
             for item in model.visibleItems.filter(\.isSelectable).prefix(20) { model.toggle(item.id) }

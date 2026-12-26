@@ -6,6 +6,14 @@ Notable changes to DiskRush. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Apps: every installed app with its size and the files it left around your
+  Mac. One click moves an app and its ticked files to the Trash together, with
+  Put back. An open app is asked to quit first, never forced. An app that only
+  an administrator may remove goes through Finder, and DiskRush then offers its
+  files.
+
 ## [1.0.0] - 2026-12-25
 
 The first release.
