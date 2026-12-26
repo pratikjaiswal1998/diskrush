@@ -34,6 +34,7 @@ MINE="$HOME|$(id -un)|$(git -C "$ROOT" config user.email || echo "$HOME")|[A-Za-
 while IFS= read -r file; do
   if strings -a "$file" | sed -e "s/$ID//g" -e "s/$LOGIN//g" | grep -iE "$MINE" >&2; then fail "personal text in ${file#"$APP/"}"; fi
 done < <(find "$APP" -type f)
+"$ROOT/scripts/no-thread-checks.sh" "$BIN" || fail "it can crash while something animates"
 "$BIN" --check "$WORK/src" >/dev/null || fail "the built app can't scan"
 
 echo "==> Disk image"

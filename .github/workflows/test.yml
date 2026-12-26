@@ -41,6 +41,7 @@ jobs:
         run: |
           NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
           xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -configuration Debug -derivedDataPath build -destination 'generic/platform=macOS' ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build -quiet
+          scripts/no-thread-checks.sh "build/Build/Products/Debug/$NAME.app/Contents/MacOS/$NAME.debug.dylib"
           mkdir debug && ditto -c -k --keepParent "build/Build/Products/Debug/$NAME.app" debug/app.zip
       - uses: actions/upload-artifact@v7
         timeout-minutes: 3

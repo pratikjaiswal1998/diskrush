@@ -67,11 +67,11 @@ private struct AppsPanel: View {
     }
 
     private var list: some View {
-        let shown = apps.shown
+        let shown = apps.shown, demo = model.isDemo
         return ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(spacing: 1) {
-                    ForEach(shown) { app in AppsRow(apps: apps, app: app, demo: model.isDemo).id(app.id) }
+                    ForEach(shown) { app in AppsRow(apps: apps, app: app, demo: demo).id(app.id) }
                 }
                 .padding(.vertical, 8)
                 .animation(calm ? Motion.reduced : Motion.settle, value: apps.orderStamp)
@@ -244,6 +244,7 @@ private struct AppsDetail: View {
                     .font(.system(size: 13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 accessNote.padding(.top, 14)
             } else {
+                let files = apps.files, home = model.home
                 HStack(spacing: 10) {
                     Button { apps.toggleAll() } label: { TickBox(ticks: apps.ticks) }
                         .buttonStyle(.plain).noted("tick").padding(-6)
@@ -259,7 +260,7 @@ private struct AppsDetail: View {
                         accessNote.padding(.top, 12)
                         ForEach(groups, id: \.self) { group in
                             Text(group.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.sand).padding(.top, 14).padding(.bottom, 2)
-                            ForEach(apps.files.filter { $0.group == group }) { file in RelatedRow(apps: apps, file: file, home: model.home) }
+                            ForEach(files.filter { $0.group == group }) { file in RelatedRow(apps: apps, file: file, home: home) }
                         }
                     }
                     .padding(.bottom, 8)

@@ -62,10 +62,11 @@ struct SidePanel: View {
     }
 
     private var list: some View {
-        ScrollViewReader { scroller in
+        let total = model.levelSize
+        return ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(spacing: 1) {
-                    ForEach(model.visibleItems) { item in ItemRow(model: model, item: item, total: model.levelSize).id(item.id) }
+                    ForEach(model.visibleItems) { item in ItemRow(model: model, item: item, total: total).id(item.id) }
                 }
                 .padding(.vertical, 8)
                 if model.visibleItems.isEmpty { empty }
@@ -295,14 +296,14 @@ struct StageArea: View {
         .font(.system(size: 13))
     }
     private func trail(last: Int) -> some View {
-        let trail = model.breadcrumb, shown = trail.prefix(1) + trail.dropFirst().suffix(last)
+        let trail = model.breadcrumb, shown = trail.prefix(1) + trail.dropFirst().suffix(last), titles = shown.map { model.title($0) }
         return HStack(spacing: 5) {
             ForEach(Array(shown.enumerated()), id: \.element) { index, level in
                 if index > 0 {
                     Text(index == 1 && shown.count < trail.count ? "›  …  ›" : "›").foregroundStyle(Theme.muted.opacity(0.7))
                 }
                 let last = index == shown.count - 1
-                let title = Text(model.title(level)).fontWeight(last ? .bold : .regular).foregroundStyle(last ? Theme.text : Theme.muted)
+                let title = Text(titles[index]).fontWeight(last ? .bold : .regular).foregroundStyle(last ? Theme.text : Theme.muted)
                 if last { title.lineLimit(1).truncationMode(.middle).layoutPriority(1) }
                 else { Button { model.go(to: level) } label: { title.lineLimit(1).truncationMode(.middle).contentShape(.rect) }.buttonStyle(.plain).noted("crumb") }
             }
@@ -347,9 +348,10 @@ struct FilterRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func chips(short: Bool) -> some View {
-        HStack(spacing: 5) {
+        let kinds = model.kinds
+        return HStack(spacing: 5) {
             ForEach(model.chipTotals, id: \.kind) { entry in
-                let on = model.kinds.contains(entry.kind)
+                let on = kinds.contains(entry.kind)
                 Button {
                     if on { model.kinds.remove(entry.kind) } else { model.kinds.insert(entry.kind) }
                 } label: {
@@ -399,11 +401,12 @@ struct FilterMenus: View {
 struct Legend: View {
     let model: AppModel
     var body: some View {
+        let highlighted = model.highlightedKind
         HStack(spacing: 13) {
             ForEach(model.legend, id: \.self) { kind in
                 HStack(spacing: 6) {
                     Circle().fill(kind.color).frame(width: 8, height: 8)
-                    Text(kind.title).font(.system(size: 11.5)).foregroundStyle(model.highlightedKind == kind ? Theme.text : Theme.muted).lineLimit(1).fixedSize()
+                    Text(kind.title).font(.system(size: 11.5)).foregroundStyle(highlighted == kind ? Theme.text : Theme.muted).lineLimit(1).fixedSize()
                 }
                 .frame(height: 24).contentShape(.rect)
                 .onHover { inside in if inside { model.highlightedKind = kind } else if model.highlightedKind == kind { model.highlightedKind = nil } }

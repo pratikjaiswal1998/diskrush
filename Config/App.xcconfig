@@ -3,6 +3,11 @@
 APP_NAME = DiskRush
 APP_ID = io.github.pratikjaiswal1998.diskrush
 
+// SwiftUI works out the rows of a ForEach on its own drawing thread while something animates. Swift 6 puts a check
+// for the main thread into those closures, and it ends the app there. This leaves out the checks at run time, as
+// Swift's proposal SE-0423 says for code you don't control. The compiler still checks everything.
+OTHER_SWIFT_FLAGS = $(inherited) -Xfrontend -disable-dynamic-actor-isolation
+
 // Signed for this Mac only, so anyone can build the app without an Apple account.
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -

@@ -44,13 +44,13 @@ struct ReviewView: View {
 private struct ConfirmCard: View {
     let model: AppModel
     var body: some View {
-        let items = model.selectedItems, count = items.count
+        let items = model.selectedItems, count = items.count, demo = model.isDemo
         VStack(alignment: .leading, spacing: 0) {
             Theme.headline("Move", accent: model.selectedSize.bytes, after: "to Trash?", size: 30)
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(items) { item in
-                        row(item)
+                        row(item, demo: demo)
                         if item.id != items.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     }
                 }
@@ -70,9 +70,9 @@ private struct ConfirmCard: View {
     private func listHeight(_ items: [Selected]) -> CGFloat {
         items.reduce(CGFloat(0)) { sum, item in sum + (item.verdict.level == .caution ? 76 : 54) }
     }
-    private func row(_ item: Selected) -> some View {
+    private func row(_ item: Selected, demo: Bool) -> some View {
         HStack(spacing: 11) {
-            FileIcon(path: item.path, name: item.name, isFolder: isFolder(item), demo: model.isDemo, size: 30)
+            FileIcon(path: item.path, name: item.name, isFolder: isFolder(item), demo: demo, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                 Text((item.path as NSString).deletingLastPathComponent).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
