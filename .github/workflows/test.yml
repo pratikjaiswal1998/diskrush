@@ -98,20 +98,6 @@ jobs:
         if: always()
         timeout-minutes: 1
         run: mv download/window.png pictures/0-real-window.png || true
-      - name: First open, as a stranger sees it
-        timeout-minutes: 3
-        if: always()
-        continue-on-error: true
-        run: |
-          mkdir -p stranger disk
-          hdiutil attach download/*.dmg -mountpoint "$PWD/disk" -nobrowse -readonly -quiet
-          cp -R disk/*.app stranger/ && hdiutil detach "$PWD/disk" -quiet
-          APP=$(ls -d stranger/*.app)
-          xattr -w com.apple.quarantine "0181;$(printf %x "$(date +%s)");Safari;" "$APP"
-          spctl --status || true
-          spctl -a -vv -t exec "$APP" || true
-          open "$APP" & sleep 8
-          screencapture -x pictures/9-first-open.png
       - name: Interface self-test
         timeout-minutes: 15
         if: always() && inputs.release == ''
@@ -133,10 +119,6 @@ jobs:
           APP=$(ls -d debug/*.app)
           sudo DevToolsSecurity -enable || true
           lldb --batch -o run -k bt -k quit -- "$APP/Contents/MacOS/$(basename "$APP" .app)" --shots "$PWD/again" 2>&1 | tail -80
-      - uses: actions/upload-artifact@v7
-        timeout-minutes: 3
-        if: always()
-        with: { name: "pictures-${{ matrix.os }}", path: pictures }
       - name: Does this Mac give icons?
         if: always() && inputs.release == ''
         timeout-minutes: 3
@@ -160,3 +142,22 @@ jobs:
         run: |
           NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
           xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -configuration Release -derivedDataPath build-release -destination "platform=macOS,arch=$(uname -m)" -only-testing:Tests/PackingTests test
+      # Last of all: macOS's warning about it stays in the middle of the screen, on top of everything.
+      - name: First open, as a stranger sees it
+        timeout-minutes: 3
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p stranger disk
+          hdiutil attach download/*.dmg -mountpoint "$PWD/disk" -nobrowse -readonly -quiet
+          cp -R disk/*.app stranger/ && hdiutil detach "$PWD/disk" -quiet
+          APP=$(ls -d stranger/*.app)
+          xattr -w com.apple.quarantine "0181;$(printf %x "$(date +%s)");Safari;" "$APP"
+          spctl --status || true
+          spctl -a -vv -t exec "$APP" || true
+          open "$APP" & sleep 8
+          screencapture -x pictures/9-first-open.png
+      - uses: actions/upload-artifact@v7
+        timeout-minutes: 3
+        if: always()
+        with: { name: "pictures-${{ matrix.os }}", path: pictures }

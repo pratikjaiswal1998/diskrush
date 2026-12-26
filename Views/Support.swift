@@ -83,6 +83,14 @@ extension View {
     }
 }
 
+/// An invisible button. `onTapGesture` misses a press longer than about 0.3 seconds, and any while another app is in front.
+struct ClickArea: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) { Color.clear.contentShape(.rect) }.buttonStyle(.plain).focusable(false)
+    }
+}
+
 struct AccentButton: ButtonStyle {
     var height: CGFloat = 48
     var fullWidth = false

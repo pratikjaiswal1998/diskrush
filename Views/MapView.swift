@@ -138,7 +138,8 @@ struct ItemRow: View {
         let selected = model.isSelected(item), hovered = model.hovered == item.id
         HStack(spacing: 9) {
             check(selected)
-            ItemIcon(model: model, item: item, thumbnail: model.tab == .biggest)
+            // Only the checkbox takes clicks of its own. All others go to the button behind the row.
+            ItemIcon(model: model, item: item, thumbnail: model.tab == .biggest).allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 1.5) {
                 Text(item.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                 // Visible scroll bars leave less room: then "changed" goes first, so that the folder stays readable.
@@ -150,16 +151,17 @@ struct ItemRow: View {
                 }
                 .font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
             }
+            .allowsHitTesting(false)
             Spacer(minLength: 6)
-            Text(item.size.bytes).font(.system(size: 12.5, weight: .semibold)).monospacedDigit().fixedSize()
+            Text(item.size.bytes).font(.system(size: 12.5, weight: .semibold)).monospacedDigit().fixedSize().allowsHitTesting(false)
         }
         .padding(.horizontal, 8).frame(height: 46)
-        .overlay(alignment: .bottomLeading) { share.padding(.leading, 65).padding(.trailing, 8) }
+        .overlay(alignment: .bottomLeading) { share.padding(.leading, 65).padding(.trailing, 8).allowsHitTesting(false) }
+        .background { ClickArea { model.open(item.id) } }
         .background(hovered ? Theme.sand.opacity(0.08) : .clear, in: .rect(cornerRadius: 10))
         .overlay { if hovered, model.hoverSource == .list { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.sand.opacity(0.28)).allowsHitTesting(false) } }
         .contentShape(.rect).noted("row")
         .onHover { if $0 { model.hover(item.id, from: .list); model.hoverCircle = nil } else { model.unhover(item.id) } }
-        .onTapGesture { model.open(item.id) }
         .contextMenu { ForEach(model.commands(for: item)) { command in Button(command.title, action: command.run) } }
         .help(item.verdict.level == .locked && !item.isRest ? item.verdict.reason : "")
         .accessibilityElement(children: .ignore)

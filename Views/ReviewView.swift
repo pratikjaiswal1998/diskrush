@@ -7,7 +7,8 @@ struct ReviewView: View {
     var body: some View {
         ZStack {
             if let backdrop = model.backdrop { Image(decorative: backdrop, scale: 1).resizable() }
-            Theme.base.opacity(0.62).contentShape(.rect).onTapGesture { if model.review?.isBusy != true { model.closeReview() } }
+            Theme.base.opacity(0.62)
+            ClickArea { if model.review?.isBusy != true { model.closeReview() } }.accessibilityHidden(true)
             VStack(spacing: 0) {
                 switch model.review {
                 case .confirm: ConfirmCard(model: model).transition(.opacity)

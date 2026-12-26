@@ -35,9 +35,20 @@ enum PersonTest {
         }
         /// Two moves, like a hand: some views only notice the second.
         func rest(_ p: CGPoint) async { mouse(.mouseMoved, CGPoint(x: p.x - 3, y: p.y)); await pause(60); mouse(.mouseMoved, p); await pause(250) }
-        func click(_ p: CGPoint, times: Int = 1) async {
+        /// Whether a real click there would go to this app, and not to something lying on top, like a message from macOS.
+        func isFree(_ p: CGPoint) -> Bool {
+            guard real else { return true }
+            let number = NSWindow.windowNumber(at: CGPoint(x: home.minX + p.x, y: home.maxY - p.y), belowWindowWithWindowNumber: 0)
+            if NSApplication.shared.windows.contains(where: { $0.windowNumber == number }) { return true }
+            let found = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(max(0, number))) as? [[String: Any]]
+            let owner = found?.first?[kCGWindowOwnerName as String] as? String ?? "nothing, or a window without a name"
+            expect(false, "the window is free at \(Int(p.x)), \(Int(p.y)): covered by \(owner)")
+            return false
+        }
+        func click(_ p: CGPoint, times: Int = 1, holding: Int = 70) async {
             await rest(p)
-            for count in 1...times { mouse(.leftMouseDown, p, count); await pause(70); mouse(.leftMouseUp, p, count); await pause(50) }
+            guard isFree(p) else { return }
+            for count in 1...times { mouse(.leftMouseDown, p, count); await pause(holding); mouse(.leftMouseUp, p, count); await pause(50) }
         }
         func places(_ name: String) -> [CGPoint] {
             ButtonNote.all.values.filter { $0.name == name && $0.isEnabled }.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
@@ -50,13 +61,16 @@ enum PersonTest {
         }
         func show(_ name: String) async { SmallWindow.screens.first { $0.name == name }?.show(model); await pause(900) }
 
+        print("      \(how)the app is \(NSApplication.shared.isActive ? "in front" : "behind another one")")
         // Each button of the start screen gets the press. It is let go elsewhere, or it would scan or open System Settings.
         model.closeReview(); model.clearSelection(); await show("1-start")
         let start = ButtonNote.all.filter { $0.value.name.isEmpty && $0.value.isEnabled }.sorted { ($0.value.frame.midY.rounded(), $0.value.frame.midX) < ($1.value.frame.midY.rounded(), $1.value.frame.midX) }
         for (index, what) in ["Scan Macintosh HD", "Scan home folder", "Choose a folder", "Open Settings"].enumerated() {
             guard index < start.count else { expect(false, "there is \(what)"); continue }
             let (id, button) = start[index], p = CGPoint(x: button.frame.midX, y: button.frame.midY), away = CGPoint(x: 5, y: height - 5)
-            await rest(p); mouse(.leftMouseDown, p)
+            await rest(p)
+            guard isFree(p) else { continue }
+            mouse(.leftMouseDown, p)
             let arrives = await until { (ButtonNote.all[id]?.presses ?? 0) > button.presses }
             mouse(.leftMouseDragged, away); await pause(60); mouse(.leftMouseUp, away); await pause(150)
             expect(arrives && model.screen == .start, "\(what) gets the press")
@@ -81,8 +95,11 @@ enum PersonTest {
         if !real { model.hover(folder.id, from: .list); await pause(200) }
         let isHovered = await until { model.hoverSource == .list && model.hovered == model.visibleItems.first?.id }
         expect(isHovered, "the first row notices the mouse")
-        await click(row); let rowOpens = await until(isOpen)
-        expect(rowOpens, "a click on that row opens the folder")
+        for hold in [70, 1000] {
+            await click(row, holding: hold); let rowOpens = await until(isOpen)
+            expect(rowOpens, "a click on that row opens the folder, pressed for \(hold) ms")
+            model.goBack(); await pause(900)
+        }
 
         // A row's checkbox, with the mouse at rest on it. It ticks and opens nothing.
         await show("4-folder-selected")
@@ -122,6 +139,9 @@ enum PersonTest {
             await click("", last: true); let closes = await until { model.review == nil }; await pause(700)
             expect(closes && !model.selection.isEmpty, "Cancel closes it and keeps the selection")
         }
+        model.openReview(); await pause(700)
+        await click(CGPoint(x: 40, y: height - 40), holding: 1000); let left = await until { model.review == nil }
+        expect(left && !model.selection.isEmpty, "a slow click beside the card closes it and keeps the selection")
         model.closeReview(); model.clearSelection()
         // Out of the way of what comes next.
         await rest(CGPoint(x: home.width + 30, y: height - 5))
