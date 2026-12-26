@@ -6,13 +6,28 @@ Notable changes to DiskRush. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
 ### Added
 
-- Apps: every installed app with its size and the files it left around your
-  Mac. One click moves an app and its ticked files to the Trash together, with
-  Put back. An open app is asked to quit first, never forced. An app that only
-  an administrator may remove goes through Finder, and DiskRush then offers its
-  files.
+- Apps: the apps you've installed, with their size, when you last opened them
+  and the files they left around your Mac. One click moves an app and its ticked
+  files to the Trash together, with Put back. An open app is asked to quit
+  first, never forced.
+- What only shares the app's name, or what other apps can use too, starts
+  unticked.
+- An app that only an administrator may remove goes through Finder, and DiskRush
+  then offers the files it left.
+
+### Changed
+
+- On macOS 27.3 and later, DiskRush explains the new way to turn on Full Disk
+  Access.
+
+### Fixed
+
+- The list missed slow clicks, and the first click while another app was in
+  front.
 
 ## [1.0.0] - 2026-12-25
 
@@ -31,5 +46,6 @@ The first release.
   there, and the review card says when copies share storage.
 - One download for Intel and Apple Silicon Macs with macOS 14 or later.
 
-[Unreleased]: https://github.com/pratikjaiswal1998/diskrush/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/pratikjaiswal1998/diskrush/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/pratikjaiswal1998/diskrush/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/pratikjaiswal1998/diskrush/releases/tag/v1.0.0
