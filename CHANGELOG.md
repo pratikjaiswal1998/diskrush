@@ -26,6 +26,7 @@ Notable changes to DiskRush. The format follows
 
 ### Fixed
 
+- DiskRush could quit by itself while something was animating.
 - The list missed slow clicks, and the first click while another app was in
   front.
 
