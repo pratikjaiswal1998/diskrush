@@ -143,29 +143,15 @@ jobs:
         run: |
           NAME=$(sed -nE 's/^APP_NAME = (.+)$/\1/p' Config/App.xcconfig)
           xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -configuration Release -derivedDataPath build-release -destination "platform=macOS,arch=$(uname -m)" -only-testing:Tests/PackingTests test
-      # Real apps, which go to the Trash and come back. The app says which results are fine: macOS may refuse, but not by half.
-      - name: Uninstall real apps and put them back
-        timeout-minutes: 12
+      # Real apps, which go to the Trash and come back. Two steps, so that one can't hide the other's result.
+      - name: Uninstall real apps and put them back, from the shell
+        timeout-minutes: 14
         if: always() && inputs.release == ''
-        run: |
-          APP="$PWD/$(ls -d debug/*.app)"; BIN="$APP/Contents/MacOS/$(basename "$APP" .app)"; PICTURES="$PWD/pictures/uninstall"; result=0
-          start() { for NAME in "$@"; do [[ ! -d "/Applications/$NAME.app" ]] || open -g -a "$NAME" || true; done; sleep 20; }
-          intact() { for NAME in Firefox "Google Chrome"; do [[ ! -d "/Applications/$NAME.app" ]] || codesign --verify --verbose=1 "/Applications/$NAME.app" || result=1; done; }
-          intact
-          # Opened once, so that they have files and are running.
-          start Firefox "Google Chrome"
-          mkdir -p "$PICTURES"; screencapture -x "$PICTURES/0-open.png" || true
-          for NAME in Firefox "Google Chrome"; do echo "== $NAME, from the shell"; "$BIN" --uninstall-test "$NAME" "$PICTURES/shell" || result=1; done
-          intact
-          # Now as a program of its own, without the shell's permissions.
-          start Firefox
-          echo "== Firefox, as its own program"
-          open -n -W --env CI=1 --stdout "$PWD/own.txt" --stderr "$PWD/own-errors.txt" "$APP" --args --uninstall-test Firefox "$PICTURES/own" || true
-          screencapture -x "$PICTURES/4-own-program.png" || true
-          cat own.txt; tail -20 own-errors.txt || true
-          grep -qx 'ALL OK' own.txt || result=1
-          intact
-          exit $result
+        run: scripts/uninstall-real-apps.sh shell debug/*.app pictures/uninstall
+      - name: Uninstall a real app and put it back, as its own program
+        timeout-minutes: 8
+        if: always() && inputs.release == ''
+        run: scripts/uninstall-real-apps.sh own debug/*.app pictures/uninstall
       # Last of all: macOS's warning about it stays in the middle of the screen, on top of everything.
       - name: First open, as a stranger sees it
         timeout-minutes: 3
